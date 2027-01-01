@@ -1221,7 +1221,7 @@ const IND = {
   kost_barnehage: { navn: "Barnehage – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
   kost_helse: { navn: "Helse og omsorg – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
   kost_sosial: { navn: "Sosialsektoren – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
-  kost_barnevern: { navn: "Barnevern (i sosial) – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_barnevern: { navn: "Barnevern – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
   kost_kultur: { navn: "Kultur – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
   kost_plan: { navn: "Plan og byggesak – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
   kost_naering: { navn: "Næring – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
@@ -2084,7 +2084,7 @@ const KOST_KOLONNER = [
   { ind: "kost_barnehage", kort: "Barnehage" },
   { ind: "kost_helse", kort: "Helse og omsorg" },
   { ind: "kost_sosial", kort: "Sosialsektoren" },
-  { ind: "kost_barnevern", kort: "Barnevern (i sosial)" },
+  { ind: "kost_barnevern", kort: "Barnevern" },
   { ind: "kost_kultur", kort: "Kultur" },
   { ind: "kost_plan", kort: "Plan og byggesak" },
   { ind: "kost_naering", kort: "Næring" },
@@ -2116,13 +2116,19 @@ function kostnadsSeksjon() {
   }
   if (!ar.includes(state.kostAr)) state.kostAr = ar[0];
   const y = state.kostAr;
+  if (!state.kostFelt) state.kostFelt = KOST_KOLONNER.map(k => k.ind);
+  const valgte = KOST_KOLONNER.filter(k => state.kostFelt.includes(k.ind));
 
   const velger = ar.map(a => `<option value="${a}"${a === y ? " selected" : ""}>${a}</option>`).join("");
+  const feltvelger = KOST_KOLONNER.map(k => `<label class="kost-felt"><input type="checkbox" data-kostfelt="${k.ind}"${state.kostFelt.includes(k.ind) ? " checked" : ""}> ${k.kort}</label>`).join("");
   const rad = (key, navn, total) => `<tr class="${total ? "total-row" : ""}">
       <td><span class="muni-key">${navn}</span></td>
-      ${KOST_KOLONNER.map(k => `<td>${fmt(value(key, y, k.ind, "abs", y), k.ind, "abs")}</td>`).join("")}</tr>`;
+      ${valgte.map(k => `<td>${fmt(value(key, y, k.ind, "abs", y), k.ind, "abs")}</td>`).join("")}</tr>`;
   const rader = REGIONS.map(r => rad(r.key, r.navn, false)).join("") + rad(TOTAL_KEY, "Finnmark samlet (vektet)", true);
-  const head = `<tr><th>Kommune</th>${KOST_KOLONNER.map(k => `<th>${k.kort}</th>`).join("")}</tr>`;
+  const head = `<tr><th>Kommune</th>${valgte.map(k => `<th>${k.kort}</th>`).join("")}</tr>`;
+  const tabell = valgte.length
+    ? `<div class="table-scroll"><table><thead>${head}</thead><tbody>${rader}</tbody></table></div>`
+    : `<p class="empty">Velg minst ett felt for å vise tabellen.</p>`;
 
   return `<section class="card kost-card">
     <div class="card-head">
@@ -2130,11 +2136,14 @@ function kostnadsSeksjon() {
       <span class="unit">kr per innbygger, netto driftsutgifter</span>
     </div>
     <p class="desc">Hva kommunene bruker per innbygger på skole, barnehage, helse, sosial og øvrige hovedkategorier.
-      Sosialsektoren inkluderer barnevern, og kategoriene kan derfor ikke legges sammen til en total.
+      Kategoriene er SSBs funksjonsgrupper og er ikke summert til en total.
       Negative tall betyr at inntektene på området er større enn utgiftene.
       «Finnmark samlet» er vektet etter folketall.</p>
     <div style="margin-bottom:10px"><label>År <select data-kostar aria-label="År">${velger}</select></label></div>
-    <div class="table-scroll"><table><thead>${head}</thead><tbody>${rader}</tbody></table></div>
+    <fieldset class="kost-felter" style="border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px">
+      <legend style="font-weight:600;margin-bottom:4px">Felt</legend>${feltvelger}
+    </fieldset>
+    ${tabell}
     <div class="source">
       <span>Kilde: ${kildeHTML("kostra:12362")}</span>
       <span>Hentet: ${hentet("kost_grunnskole")}</span>
@@ -3706,6 +3715,12 @@ document.addEventListener("change", ev => {
       else selected.delete(s.dataset.strategyKeyword);
       state.strategyKeywords = STRATEGI_KEYWORDS.filter(keyword => selected.has(keyword));
     }
+    render();
+  }
+  else if (s.dataset.kostfelt !== undefined) {
+    const valgt = new Set(state.kostFelt);
+    if (s.checked) valgt.add(s.dataset.kostfelt); else valgt.delete(s.dataset.kostfelt);
+    state.kostFelt = KOST_KOLONNER.map(k => k.ind).filter(i => valgt.has(i));
     render();
   }
   else if (s.dataset.kostar !== undefined) { state.kostAr = +s.value; render(); }

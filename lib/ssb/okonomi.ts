@@ -269,8 +269,9 @@ export async function hentKildeNokkeltall(ctx: KildeContext): Promise<KildePaylo
  * Verifisert mot levende data (2024–2025, alle 18 kommuner, art
  * «Netto driftsutgifter på funksjon/tjenesteområde», måleenhet «Beløp per
  * innbygger (kr)»). Funksjonskodene er SSBs samlede FGK-koder for
- * hovedkategoriene. Sosialsektoren samlet (FGK12) inkluderer barnevern
- * (FGK13), så kategoriene er ikke additive.
+ * hovedkategoriene. Sosialsektoren samlet (FGK12) og barnevern (FGK13) er
+ * separate SSB-grupper uten overlapp: detaljkodene summerer til hver av dem
+ * (verifisert mot Alta 2025).
  */
 const TABELL_TJENESTEOMRAADER = '12362'
 
@@ -278,8 +279,8 @@ export const TJENESTEOMRAADER: Array<{ nokkel: string; funksjon: string; beskriv
   { nokkel: 'kost_barnehage', funksjon: 'FGK7', beskrivelse: 'barnehage' },
   { nokkel: 'kost_grunnskole', funksjon: 'FGK8b', beskrivelse: 'grunnskole' },
   { nokkel: 'kost_helse', funksjon: 'FGK9', beskrivelse: 'helse og omsorg' },
-  { nokkel: 'kost_sosial', funksjon: 'FGK12', beskrivelse: 'sosialsektoren samlet' },
-  { nokkel: 'kost_barnevern', funksjon: 'FGK13', beskrivelse: 'barnevern (inngår i sosialsektoren)' },
+  { nokkel: 'kost_sosial', funksjon: 'FGK12', beskrivelse: 'sosialsektoren (uten barnevern)' },
+  { nokkel: 'kost_barnevern', funksjon: 'FGK13', beskrivelse: 'barnevern' },
   { nokkel: 'kost_kultur', funksjon: 'FGK2', beskrivelse: 'kultur' },
   { nokkel: 'kost_plan', funksjon: 'FGK3', beskrivelse: 'plan, byggesak og miljø' },
   { nokkel: 'kost_naering', funksjon: 'FGK4', beskrivelse: 'næringsforvaltning' },
