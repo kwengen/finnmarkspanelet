@@ -258,3 +258,116 @@ export async function hentKildeNokkeltall(ctx: KildeContext): Promise<KildePaylo
 
   return { kilde: `kostra:${TABELL_NOKKELTALL}`, fakta: faktaFiltrert, advarsler }
 }
+
+/**
+ * Kostnad per innbygger etter tjenesteområde (kr), tabell 12362: «Utgifter
+ * til tjenesteområdene, kommunekonsern, etter region, funksjon, art,
+ * statistikkvariabel og år». Brukes til tabellen under kommuneøkonomi som
+ * sammenligner kostnader til skole, barnehage, helse, sosial og øvrige
+ * hovedkategorier.
+ *
+ * Verifisert mot levende data (2024–2025, alle 18 kommuner, art
+ * «Netto driftsutgifter på funksjon/tjenesteområde», måleenhet «Beløp per
+ * innbygger (kr)»). Funksjonskodene er SSBs samlede FGK-koder for
+ * hovedkategoriene. Sosialsektoren samlet (FGK12) inkluderer barnevern
+ * (FGK13), så kategoriene er ikke additive.
+ */
+const TABELL_TJENESTEOMRAADER = '12362'
+
+export const TJENESTEOMRAADER: Array<{ nokkel: string; funksjon: string; beskrivelse: string }> = [
+  { nokkel: 'kost_barnehage', funksjon: 'FGK7', beskrivelse: 'barnehage' },
+  { nokkel: 'kost_grunnskole', funksjon: 'FGK8b', beskrivelse: 'grunnskole' },
+  { nokkel: 'kost_helse', funksjon: 'FGK9', beskrivelse: 'helse og omsorg' },
+  { nokkel: 'kost_sosial', funksjon: 'FGK12', beskrivelse: 'sosialsektoren samlet' },
+  { nokkel: 'kost_barnevern', funksjon: 'FGK13', beskrivelse: 'barnevern (inngår i sosialsektoren)' },
+  { nokkel: 'kost_kultur', funksjon: 'FGK2', beskrivelse: 'kultur' },
+  { nokkel: 'kost_plan', funksjon: 'FGK3', beskrivelse: 'plan, byggesak og miljø' },
+  { nokkel: 'kost_naering', funksjon: 'FGK4', beskrivelse: 'næringsforvaltning' },
+  { nokkel: 'kost_samferdsel', funksjon: 'FGK5', beskrivelse: 'samferdsel' },
+  { nokkel: 'kost_eiendom', funksjon: 'FGK6a', beskrivelse: 'eiendomsforvaltning' },
+  { nokkel: 'kost_var', funksjon: 'FGK14', beskrivelse: 'vann, avløp, renovasjon og avfall' },
+  { nokkel: 'kost_brann', funksjon: 'FGK17', beskrivelse: 'brann- og ulykkesvern' },
+  { nokkel: 'kost_kirke', funksjon: 'FGK15', beskrivelse: 'kirke' },
+  { nokkel: 'kost_boliger', funksjon: 'FGK16', beskrivelse: 'kommunale boliger' },
+  { nokkel: 'kost_politisk', funksjon: 'FGK1a', beskrivelse: 'politisk styring og kontroll' },
+  { nokkel: 'kost_administrasjon', funksjon: 'FGK1b', beskrivelse: 'administrasjon' },
+  { nokkel: 'kost_fellesutgifter', funksjon: 'FGK1c', beskrivelse: 'fellesutgifter' },
+]
+
+export async function hentKildeTjenesteomrader(ctx: KildeContext): Promise<KildePayload> {
+  const advarsler: string[] = []
+  const meta = await hentMeta(TABELL_TJENESTEOMRAADER)
+  const dimRegion = finnDim(meta, ['region', 'Region'])
+  const dimFunksjon = finnDim(meta, ['funksjon', 'Funksjon'])
+  const dimArt = finnDim(meta, ['art', 'Art'])
+  const dimTid = finnDim(meta, ['Tid', 'Time', 'År'])
+  const dimInnhold = finnDim(meta, ['ContentsCode'])
+
+  const artKode = dimArt.values.find((v, i) => /netto driftsutgifter/i.test(dimArt.valueTexts?.[i] ?? v))
+  if (!artKode) {
+    throw new SsbFeil(`Tabell ${TABELL_TJENESTEOMRAADER} har ingen art som matcher «netto driftsutgifter».`)
+  }
+  const innholdKode = dimInnhold.values.find((v, i) => /per innbygger/i.test(dimInnhold.valueTexts?.[i] ?? v))
+  if (!innholdKode) {
+    throw new SsbFeil(`Tabell ${TABELL_TJENESTEOMRAADER} har ingen måleenhet «beløp per innbygger».`)
+  }
+
+  const funksjonKoder: string[] = []
+  const aktive = TJENESTEOMRAADER.filter((t) => {
+    if (dimFunksjon.values.includes(t.funksjon)) {
+      funksjonKoder.push(t.funksjon)
+      return true
+    }
+    advarsler.push(`${t.beskrivelse}: funksjonskode ${t.funksjon} finnes ikke i tabell ${TABELL_TJENESTEOMRAADER}.`)
+    return false
+  })
+  if (!aktive.length) throw new SsbFeil(`Ingen av tjenesteområdene finnes i tabell ${TABELL_TJENESTEOMRAADER}.`)
+
+  const alleKoder = [...new Set(ctx.kommuner.flatMap((k) => [k.kode2024, ...k.koder2020, ...k.koder2019]))]
+  const finnesRegion = new Set(dimRegion.values)
+  const koderHer = alleKoder.filter((k) => finnesRegion.has(k))
+  if (!koderHer.length) throw new SsbFeil(`Ingen av Finnmark-kommunekodene finnes i tabell ${TABELL_TJENESTEOMRAADER}.`)
+
+  const finnesTid = new Set(dimTid.values)
+  const arHer = onskedeAr().filter((y) => finnesTid.has(y))
+  if (!arHer.length) throw new SsbFeil(`Ingen av de ønskede årene finnes i tabell ${TABELL_TJENESTEOMRAADER}.`)
+
+  const verdier = new Map<string, number>() // `${region}|${år}|${nøkkel}` → kr per innbygger
+  for (const y of arHer) {
+    const ds = await spor(TABELL_TJENESTEOMRAADER, {
+      query: [
+        { code: dimRegion.code, selection: { filter: 'item', values: koderHer } },
+        { code: dimFunksjon.code, selection: { filter: 'item', values: funksjonKoder } },
+        { code: dimArt.code, selection: { filter: 'item', values: [artKode] } },
+        { code: dimInnhold.code, selection: { filter: 'item', values: [innholdKode] } },
+        { code: dimTid.code, selection: { filter: 'item', values: [y] } },
+      ],
+      response: { format: 'json-stat2' },
+    })
+    for (const rad of flatUt(ds)) {
+      const tjeneste = aktive.find((t) => t.funksjon === rad[dimFunksjon.code])
+      if (!tjeneste || typeof rad.verdi !== 'number' || !Number.isFinite(rad.verdi)) continue
+      verdier.set(`${rad[dimRegion.code]}|${y}|${tjeneste.nokkel}`, rad.verdi)
+    }
+  }
+
+  const fakta: Faktarad[] = []
+  for (const k of ctx.kommuner) {
+    for (const yStr of arHer) {
+      const y = Number(yStr)
+      const brukt = kodeneFor(k, y).find((c) => aktive.some((t) => verdier.has(`${c}|${yStr}|${t.nokkel}`)))
+      if (!brukt) {
+        advarsler.push(`${k.key} ${y}: ingen tall i tabell ${TABELL_TJENESTEOMRAADER}.`)
+        continue
+      }
+      for (const t of aktive) {
+        const verdi = verdier.get(`${brukt}|${yStr}|${t.nokkel}`)
+        if (verdi !== undefined) fakta.push([k.key, y, t.nokkel, verdi])
+      }
+    }
+  }
+
+  const { fakta: faktaFiltrert, droppet } = fjernIndikatorerUtenFullDekning(fakta)
+  advarsler.push(...droppet.map((ind) => `${ind}: dekker ikke alle kommuner i alle publiserte år — filtrert bort.`))
+  return { kilde: `kostra:${TABELL_TJENESTEOMRAADER}`, fakta: faktaFiltrert, advarsler }
+}

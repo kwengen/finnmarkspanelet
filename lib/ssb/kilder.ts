@@ -21,7 +21,7 @@ import {
   hentKildeForetak,
   hentKildeSysselsettingsandel,
 } from './naering'
-import { hentKildeHoved, hentKildeDisposisjonsfond, hentKildeNokkeltall } from './okonomi'
+import { hentKildeHoved, hentKildeDisposisjonsfond, hentKildeNokkeltall, hentKildeTjenesteomrader } from './okonomi'
 import { hentKildeKommunestyre } from './valg'
 import { hentKildeFylkestingsvalg, hentKildeStortingsvalg } from './valgresultat'
 import type { Kommune } from './regioner'
@@ -81,6 +81,7 @@ export const KILDE_REGISTRY: KildeDef[] = [
   { id: 'okonomi:12134', tema: 'okonomi', navn: 'Driftsresultat og frie inntekter', kilde: 'kostra:12134', hent: hentKildeHoved },
   { id: 'okonomi:12143', tema: 'okonomi', navn: 'Disposisjonsfond', kilde: 'kostra:12143', hent: hentKildeDisposisjonsfond },
   { id: 'okonomi:12137', tema: 'okonomi', navn: 'Netto lånegjeld per innbygger', kilde: 'kostra:12137', hent: hentKildeNokkeltall },
+  { id: 'okonomi:12362', tema: 'okonomi', navn: 'Kostnad per innbygger etter tjenesteområde', kilde: 'kostra:12362', hent: hentKildeTjenesteomrader },
   { id: 'valg:01180', tema: 'valg', navn: 'Kommunestyrevalg', kilde: 'ssb:01180', hent: hentKildeKommunestyre },
   { id: 'valg:valgresultat', tema: 'valg', navn: 'Stortingsvalg', kilde: 'valgresultat.no', hent: hentKildeStortingsvalg },
   { id: 'valg:fylkesting', tema: 'valg', navn: 'Fylkestingsvalg', kilde: 'valgresultat.no', hent: hentKildeFylkestingsvalg },
