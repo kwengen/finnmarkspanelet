@@ -1182,6 +1182,7 @@ const KILDE_LENKER = {
   "ssb:01223": { label: "SSB tabell 01223", url: "https://www.ssb.no/statbank/table/01223" },
   "kostra:12134": { label: "KOSTRA tabell 12134", url: "https://www.ssb.no/statbank/table/12134" },
   "kostra:12143": { label: "KOSTRA tabell 12143", url: "https://www.ssb.no/statbank/table/12143" },
+  "kostra:12362": { label: "KOSTRA tabell 12362", url: "https://www.ssb.no/statbank/table/12362" },
   "kostra:12137": { label: "KOSTRA tabell 12137", url: "https://www.ssb.no/statbank/table/12137" },
   "ssb:11616": { label: "SSB tabell 11616", url: "https://www.ssb.no/statbank/table/11616" },
   "ssb:11917": { label: "SSB tabell 11917", url: "https://www.ssb.no/statbank/table/11917" },
@@ -1216,6 +1217,23 @@ const IND = {
   lanegjeld:        { navn: "Netto lånegjeld per innbygger",  tema: "okonomi",    enhet: "kr",        dec: 0, per1000: false, additiv: false, kilde: "kostra:12137" },
   disposisjonsfond: { navn: "Disposisjonsfond",               tema: "okonomi",    enhet: "% av driftsinntekter", dec: 1, per1000: false, additiv: false, kilde: "kostra:12143" },
   frieinntekter:    { navn: "Frie inntekter per innbygger",   tema: "okonomi",    enhet: "kr",        dec: 0, per1000: false, additiv: false, kilde: "kostra:12134" },
+  kost_grunnskole: { navn: "Grunnskole – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_barnehage: { navn: "Barnehage – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_helse: { navn: "Helse og omsorg – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_sosial: { navn: "Sosialsektoren – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_barnevern: { navn: "Barnevern (i sosial) – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_kultur: { navn: "Kultur – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_plan: { navn: "Plan og byggesak – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_naering: { navn: "Næring – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_samferdsel: { navn: "Samferdsel – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_eiendom: { navn: "Eiendom – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_var: { navn: "VAR – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_brann: { navn: "Brann og ulykker – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_kirke: { navn: "Kirke – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_boliger: { navn: "Kommunale boliger – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_politisk: { navn: "Politisk styring – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_administrasjon: { navn: "Administrasjon – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
+  kost_fellesutgifter: { navn: "Fellesutgifter – kr per innbygger", tema: "okonomi", enhet: "kr", dec: 0, per1000: false, additiv: false, kilde: "kostra:12362" },
 
   sysselsatte:      { navn: "Sysselsatte (bosatte)",          tema: "naering",    enhet: "personer",  dec: 0, per1000: true,  additiv: true,  kilde: "ssb:11616" },
   arbeidsplasser:   { navn: "Arbeidsplasser i kommunen",      tema: "naering",    enhet: "personer",  dec: 0, per1000: true,  additiv: true,  kilde: "ssb:11616" },
@@ -2055,9 +2073,73 @@ function renderThemePanel(tema, host) {
           ? tilesHTML(ind, series, state.norm, valueOf)
           : `<p class="empty">${byAge ? "Ingen aldersgrupper valgt." : "Ingen regioner valgt."}</p>`}
       </aside>
-    </div>`;
+    </div>${tema === "okonomi" ? kostnadsSeksjon() : ""}`;
 
   lineChart(host.querySelector("[data-chart]"), { ind, series, ys, norm: state.norm, valueOf });
+}
+
+/* ── Kostnad per innbygger etter tjenesteområde (KOSTRA 12362) ───────────── */
+const KOST_KOLONNER = [
+  { ind: "kost_grunnskole", kort: "Grunnskole" },
+  { ind: "kost_barnehage", kort: "Barnehage" },
+  { ind: "kost_helse", kort: "Helse og omsorg" },
+  { ind: "kost_sosial", kort: "Sosialsektoren" },
+  { ind: "kost_barnevern", kort: "Barnevern (i sosial)" },
+  { ind: "kost_kultur", kort: "Kultur" },
+  { ind: "kost_plan", kort: "Plan og byggesak" },
+  { ind: "kost_naering", kort: "Næring" },
+  { ind: "kost_samferdsel", kort: "Samferdsel" },
+  { ind: "kost_eiendom", kort: "Eiendom" },
+  { ind: "kost_var", kort: "VAR" },
+  { ind: "kost_brann", kort: "Brann og ulykker" },
+  { ind: "kost_kirke", kort: "Kirke" },
+  { ind: "kost_boliger", kort: "Kommunale boliger" },
+  { ind: "kost_politisk", kort: "Politisk styring" },
+  { ind: "kost_administrasjon", kort: "Administrasjon" },
+  { ind: "kost_fellesutgifter", kort: "Fellesutgifter" },
+];
+
+/** År der kostnadstall finnes, nyeste først. */
+function kostAar() {
+  const ar = [];
+  for (let y = YEAR_MAX; y >= YEAR_MIN; y--) {
+    if (REGIONS.some(r => FACT_INDEX.has(`${r.key}|${y}|kost_grunnskole`))) ar.push(y);
+  }
+  return ar;
+}
+
+function kostnadsSeksjon() {
+  const ar = kostAar();
+  if (!ar.length) {
+    return `<section class="card"><div class="card-head"><h2>Kostnad per innbygger etter tjenesteområde</h2></div>
+      <div class="empty">Kostnadstallene er ikke hentet ennå.</div></section>`;
+  }
+  if (!ar.includes(state.kostAr)) state.kostAr = ar[0];
+  const y = state.kostAr;
+
+  const velger = ar.map(a => `<option value="${a}"${a === y ? " selected" : ""}>${a}</option>`).join("");
+  const rad = (key, navn, total) => `<tr class="${total ? "total-row" : ""}">
+      <td><span class="muni-key">${navn}</span></td>
+      ${KOST_KOLONNER.map(k => `<td>${fmt(value(key, y, k.ind, "abs", y), k.ind, "abs")}</td>`).join("")}</tr>`;
+  const rader = REGIONS.map(r => rad(r.key, r.navn, false)).join("") + rad(TOTAL_KEY, "Finnmark samlet (vektet)", true);
+  const head = `<tr><th>Kommune</th>${KOST_KOLONNER.map(k => `<th>${k.kort}</th>`).join("")}</tr>`;
+
+  return `<section class="card kost-card">
+    <div class="card-head">
+      <h2>Kostnad per innbygger etter tjenesteområde</h2>
+      <span class="unit">kr per innbygger, netto driftsutgifter</span>
+    </div>
+    <p class="desc">Hva kommunene bruker per innbygger på skole, barnehage, helse, sosial og øvrige hovedkategorier.
+      Sosialsektoren inkluderer barnevern, og kategoriene kan derfor ikke legges sammen til en total.
+      Negative tall betyr at inntektene på området er større enn utgiftene.
+      «Finnmark samlet» er vektet etter folketall.</p>
+    <div style="margin-bottom:10px"><label>År <select data-kostar aria-label="År">${velger}</select></label></div>
+    <div class="table-scroll"><table><thead>${head}</thead><tbody>${rader}</tbody></table></div>
+    <div class="source">
+      <span>Kilde: ${kildeHTML("kostra:12362")}</span>
+      <span>Hentet: ${hentet("kost_grunnskole")}</span>
+    </div>
+  </section>`;
 }
 
 /* ── Befolkningspyramide: alder × kjønn, med endring over perioden ───────── */
@@ -3626,6 +3708,7 @@ document.addEventListener("change", ev => {
     }
     render();
   }
+  else if (s.dataset.kostar !== undefined) { state.kostAr = +s.value; render(); }
   else if (s.dataset.indpicker) { state.ind[s.dataset.indpicker] = s.value; render(); }
   else if (s.dataset.valgregion !== undefined) { state.valgRegion = s.value; render(); }
   else if (s.dataset.hemiyear !== undefined) { state.hemiYear = +s.value; render(); }
