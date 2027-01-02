@@ -10,6 +10,7 @@
  *  - nasjonal:nokkel  driftsresultat, frie inntekter, fond, lånegjeld, folketall
  *  - nasjonal:kost    kostnad per innbygger etter tjenesteområde
  */
+import { UNDERFUNKSJONER } from './underfunksjoner'
 import { finnDim, flatUt, hentJson, hentMeta, KLASS_BASE, spor, SsbFeil } from './px'
 import {
   hentKostraIndikatorer,
@@ -139,7 +140,10 @@ export async function hentKildeNasjonalKost(): Promise<KildePayload> {
 
   // Kraft (321) ligger under næringsforvaltning (FGK4). Vi henter den egen, slik at tabellen
   // «uten kraftfunksjon» kan beregnes for alle kommuner.
-  const EKSTRA = [{ funksjon: '321', nokkel: 'kost_kraft321' }]
+  const EKSTRA = [
+    { funksjon: '321', nokkel: 'kost_kraft321' },
+    ...UNDERFUNKSJONER.map((u) => ({ funksjon: u.funksjon, nokkel: `kost_f${u.funksjon}` })),
+  ]
   const aktive = [...TJENESTEOMRAADER, ...EKSTRA].filter((t) => dimFunksjon.values.includes(t.funksjon))
   const ar = dimTid.values.map(Number).filter((y) => y >= ARSMIN && Number.isFinite(y))
   const perAr = await kommunekoderPerAr(ar)
