@@ -377,7 +377,7 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sam-dd-verdi { margin-left: auto; font-weight: 500; color: var(--ink-2, #5b5053); }
 .sam-dd-panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 280px; max-height: 380px; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--line, #d9cfd1); border-radius: 12px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(20, 20, 30, .15); display: grid; gap: 8px; }
 .sam-dd-gruppe { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); margin-top: 6px; }
-.sam-kode { font-weight: 600; color: var(--ink-2, #5b5053); }
+.sam-kode { margin-left: auto; padding-left: 12px; font-size: 12px; font-weight: 500; color: var(--ink-2, #5b5053); font-variant-numeric: tabular-nums; }
 .sam-dd-panel [hidden] { display: none !important; }
 .sam-sok { width: 100%; box-sizing: border-box; margin-bottom: 6px; padding: 6px 10px; font: inherit; font-size: 13.5px; border: 1px solid var(--line, #d9cfd1); border-radius: 6px; }
 .sam-tom { font-size: 13px; color: var(--ink-2, #5b5053); margin: 6px 0; }
@@ -4318,7 +4318,7 @@ function samDropdown(id, etikett, valg, attr, ekstra = "", tomTekst = "") {
     const synlige = G.items.filter(treff);
     if (!synlige.length) return "";
     const overskrift = G.navn ? `<div class="sam-dd-gruppe">${escapeHTML(G.navn)}</div>` : "";
-    return overskrift + synlige.map(v => `<label class="sam-chk" title="${escapeHTML(v.title ?? "")}"><input type="checkbox" ${attr}="${v.id}"${v.on ? " checked" : ""}> ${v.kode ? `<span class="sam-kode">${v.kode}</span> ` : ""}${escapeHTML(v.navn)}</label>`).join("");
+    return overskrift + synlige.map(v => `<label class="sam-chk" title="${escapeHTML(v.title ?? "")}"><input type="checkbox" ${attr}="${v.id}"${v.on ? " checked" : ""}> ${escapeHTML(v.navn)}${v.kode ? `<span class="sam-kode">${v.kode}</span>` : ""}</label>`).join("");
   }).join("");
   const sok = `<input type="search" class="sam-sok" data-sam-sok="${id}" value="${escapeHTML(samSok[id] ?? "")}" placeholder="Søk i ${escapeHTML(etikett.toLowerCase())}" aria-label="Søk i ${escapeHTML(etikett)}">`;
   const tom = !valg.length && tomTekst ? `<p class="sam-tom">${escapeHTML(tomTekst)}</p>` : "";
