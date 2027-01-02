@@ -363,14 +363,16 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sam-kicker { margin: 0 0 6px; font: 600 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text, #b80a20); }
 .sam-tittel { margin: 0 0 8px; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; color: var(--ink, #191113); }
 .sam-ingress { margin: 0; color: var(--ink-2, #5b5053); font-size: 14px; line-height: 1.5; }
-.sam-verktoy { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.sam-verktoy { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 14px; align-items: end; min-width: 0; }
+.sam-verktoy > * { min-width: 0; }
+.sam-hode > .sam-verktoy { flex: 1 1 100%; width: 100%; }
 .sam-verktoy label, .sam-velger { display: grid; gap: 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); }
 .sam-verktoy select, .sam-velger select { font: inherit; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; padding: 8px 32px 8px 12px; border-radius: 10px; border: 1px solid var(--line, #d9cfd1); background: var(--surface, #fff); color: var(--ink, #191113); min-width: 170px; }
 .sam-grupper { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 240px; }
 .sam-grupper legend { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); padding: 0; margin-bottom: 4px; }
 .sam-grupper .sam-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .sam-omrade-rutenett { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin-bottom: 8px; }
-.sam-dd { position: relative; min-width: 240px; }
+.sam-dd { position: relative; min-width: 0; width: 100%; }
 .sam-dd > summary { list-style: none; cursor: pointer; display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line, #d9cfd1); border-radius: 10px; background: var(--surface, #fff); font-size: 14px; }
 .sam-dd > summary::-webkit-details-marker { display: none; }
 .sam-dd-etikett { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); }
@@ -394,16 +396,17 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sam-panel-hode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .sam-panel-hode h3 { margin: 0; font-size: 17px; letter-spacing: -.005em; }
 .sam-panel-hode > span { font: 12px var(--mono); color: var(--ink-2, #5b5053); }
-.sam-svg { margin: 4px 0 12px; }
+.sam-svg { margin: 4px 0 12px; width: 100%; max-width: 780px; height: auto; display: block; }
+.sam-svg .sam-stolpe rect { stroke: var(--surface, #fff); stroke-width: 1; }
 svg.chart.sam-svg text { font-family: inherit; }
 .sam-svg .sam-lbl { font-size: 13px; fill: var(--ink, #191113); }
-.sam-svg .sam-barn { font-size: 12px; fill: var(--ink-2, #5b5053); }
-.sam-svg .sam-liten { font-size: 11px; }
+.sam-svg .sam-barn { font-size: 11.5px; fill: var(--ink-2, #5b5053); }
+.sam-svg .sam-liten { font-size: 10px; }
 .sam-svg .sam-graf { fill: none; stroke: var(--axis, #9b9092); stroke-width: 1; }
 .sam-svg .sam-forklar-tekst { font-size: 12px; fill: var(--ink-2, #5b5053); }
 .sam-tab-barn { font-size: 12.5px; color: var(--ink-2, #5b5053); padding-left: 16px; }
 .sam-tab-barn::before { content: "└ "; color: var(--axis, #9b9092); }
-.sam-svg .sam-verdi { font: 600 12px var(--mono); fill: var(--ink-2, #5b5053); }
+.sam-svg .sam-verdi { font: 600 11px var(--mono); fill: var(--ink-2, #5b5053); }
 .sam-svg .sam-akse { stroke: var(--axis, #9b9092); stroke-width: 1; }
 .sam-svg .sam-opp { fill: var(--accent, #e8112d); }
 .sam-svg .sam-ned { fill: #8a8079; }
@@ -4297,7 +4300,7 @@ function samStolpeSvg(grupper) {
   const alle = grupper.flatMap(g => g.rader.filter(x => x.mill != null));
   if (!alle.length) return `<p class="empty">Ingen tall for valgt år.</p>`;
   const rekke = samRekkefolge([...new Set(alle.map(x => x.ind))]);
-  const W = 760, navnW = 240, barH = 13, barGap = 3, radGap = 12;
+  const W = 760, navnW = 240;
   const top = flere ? 30 : 8;
   const halv = (W - navnW - 10 - 170) / 2, midX = navnW + 10 + halv;
   const maks = Math.max(...alle.map(x => Math.abs(x.mill)), 0.01);
@@ -4307,7 +4310,8 @@ function samStolpeSvg(grupper) {
   for (const k of rekke) {
     const rader = grupper.map((g, gi) => ({ gi, x: g.rader.find(r => r.ind === k.ind) }))
       .filter(o => o.x && o.x.mill != null);
-    const h = Math.max(1, rader.length) * (barH + barGap) - barGap;
+    const bh = k.barn ? 7 : 12, steg = k.barn ? 9 : 10;
+    const h = bh + Math.max(0, rader.length - 1) * steg;
     const mid = y + h / 2;
     midtY[k.ind] = mid;
     const navnSvg = k.barn
@@ -4316,14 +4320,14 @@ function samStolpeSvg(grupper) {
     const graf = k.barn && midtY[k.forelder] != null
       ? `<path class="sam-graf" d="M 6 ${midtY[k.forelder] + 7} V ${mid} H 16"/>` : "";
     const stolper = rader.map((o, j) => {
-      const yb = y + j * (barH + barGap), w = Math.max(2, Math.abs(o.x.mill) / maks * halv);
+      const yb = y + j * steg, w = Math.max(2, Math.abs(o.x.mill) / maks * halv);
       const opp = o.x.mill >= 0, xb = opp ? midX : midX - w, farge = SAM_GRUPPE_FARGE[o.gi % SAM_GRUPPE_FARGE.length];
       const liten = k.barn ? " sam-liten" : "";
-      return `<rect x="${xb}" y="${yb}" width="${w}" height="${barH}" rx="3" fill="${farge}"/>
-        <text x="${opp ? midX + w + 6 : midX - w - 6}" y="${yb + barH - 2}" text-anchor="${opp ? "start" : "end"}" class="sam-verdi${liten}">${samMillTekst(o.x.mill)}</text>`;
+      return `<rect x="${xb}" y="${yb}" width="${w}" height="${bh}" rx="3" fill="${farge}"/>
+        <text x="${opp ? midX + w + 6 : midX - w - 6}" y="${yb + bh / 2 + 4}" text-anchor="${opp ? "start" : "end"}" class="sam-verdi${liten}">${samMillTekst(o.x.mill)}</text>`;
     }).join("");
     deler.push(`<g class="sam-stolpe" data-sam-kat="${k.ind}">${graf}${navnSvg}${stolper}</g>`);
-    y += h + radGap;
+    y += h + (k.barn ? 8 : 12);
   }
   const forklaring = flere
     ? `<g class="sam-forklar">${grupper.map((g, gi) => `<rect x="${navnW + 10 + gi * 190}" y="4" width="12" height="12" rx="2" fill="${SAM_GRUPPE_FARGE[gi % SAM_GRUPPE_FARGE.length]}"/><text x="${navnW + 28 + gi * 190}" y="15" class="sam-forklar-tekst">${escapeHTML(g.navn)}</text>`).join("")}</g>`
