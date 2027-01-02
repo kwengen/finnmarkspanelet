@@ -330,6 +330,52 @@ main { padding: 18px 20px 56px; display: grid; gap: 16px; }
 .chart-wrap { position: relative; }
 svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .ok-eksport { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 10px; font-size: 13px; }
+/* Sammenligning og næring: egen visuell språkbruk, bygget på sidens tokens. */
+.ok-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--paper-2, #f4eff0); border-radius: 12px; border: 1px solid var(--line, #eadfe0); }
+.ok-nav button { border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; font-size: 13.5px; color: var(--ink-2, #5b5053); cursor: pointer; transition: background .15s, color .15s; }
+.ok-nav button:hover { background: var(--surface, #fff); color: var(--ink, #191113); }
+.ok-nav button[aria-current="page"] { background: var(--surface, #fff); color: var(--ink, #191113); font-weight: 600; box-shadow: 0 1px 2px rgba(25,17,19,.08), 0 2px 8px rgba(25,17,19,.06); }
+.sam { display: grid; gap: 16px; }
+.sam-hode { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: flex-end; justify-content: space-between; padding: 22px 24px; border-radius: 16px; background: linear-gradient(135deg, var(--surface, #fff) 0%, var(--accent-soft, #fde8ea) 140%); border: 1px solid var(--line, #eadfe0); }
+.sam-hode-tekst { max-width: 620px; }
+.sam-kicker { margin: 0 0 6px; font: 600 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text, #b80a20); }
+.sam-tittel { margin: 0 0 8px; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; color: var(--ink, #191113); }
+.sam-ingress { margin: 0; color: var(--ink-2, #5b5053); font-size: 14px; line-height: 1.5; }
+.sam-verktoy { display: flex; flex-wrap: wrap; gap: 10px; }
+.sam-verktoy label, .sam-velger { display: grid; gap: 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); }
+.sam-verktoy select, .sam-velger select { font: inherit; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; padding: 8px 32px 8px 12px; border-radius: 10px; border: 1px solid var(--line, #d9cfd1); background: var(--surface, #fff); color: var(--ink, #191113); min-width: 170px; }
+.sam-verktoy select:focus, .sam-velger select:focus { outline: 2px solid var(--accent, #e8112d); outline-offset: 1px; }
+.sam-kort { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.sam-kpi { background: var(--surface, #fff); border: 1px solid var(--line, #eadfe0); border-radius: 14px; padding: 16px 18px; display: grid; gap: 4px; box-shadow: 0 1px 2px rgba(25,17,19,.04); }
+.sam-kpi span { font-size: 12px; color: var(--ink-2, #5b5053); font-weight: 600; }
+.sam-kpi strong { font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.sam-kpi em { font-style: normal; font-size: 12.5px; color: var(--ink-2, #5b5053); }
+.sam-kpi-opp strong { color: #1f7a4d; }
+.sam-kpi-ned strong { color: var(--accent-text, #b80a20); }
+.sam-panel { background: var(--surface, #fff); border: 1px solid var(--line, #eadfe0); border-radius: 16px; padding: 18px 20px 14px; box-shadow: 0 1px 2px rgba(25,17,19,.04); }
+.sam-panel-hode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.sam-panel-hode h3 { margin: 0; font-size: 17px; letter-spacing: -.005em; }
+.sam-panel-hode > span { font: 12px var(--mono); color: var(--ink-2, #5b5053); }
+.sam-svg { margin: 4px 0 12px; }
+.sam-svg text { font-family: inherit; }
+.sam-svg .sam-lbl { font-size: 13px; fill: var(--ink, #191113); }
+.sam-svg .sam-verdi { font: 600 12px var(--mono); fill: var(--ink-2, #5b5053); }
+.sam-svg .sam-akse { stroke: var(--axis, #9b9092); stroke-width: 1; }
+.sam-svg .sam-opp { fill: var(--accent, #e8112d); }
+.sam-svg .sam-ned { fill: #8a8079; }
+.sam-svg .sam-stolpe { cursor: pointer; }
+.sam-svg .sam-stolpe:hover .sam-opp, .sam-svg .sam-stolpe:hover .sam-ned { opacity: .8; }
+.sam-svg .sam-stolpe.er-valgt .sam-lbl { font-weight: 700; fill: var(--accent-text, #b80a20); }
+.sam-tabell-wrap { overflow-x: auto; }
+.sam-tabell { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sam-tabell th { text-align: left; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2, #5b5053); padding: 8px 10px; border-bottom: 1px solid var(--line, #eadfe0); }
+.sam-tabell td { padding: 9px 10px; border-bottom: 1px solid var(--grid, #f1eaeb); }
+.sam-tabell tbody tr { cursor: pointer; }
+.sam-tabell tbody tr:hover td { background: var(--paper-2, #faf6f6); }
+.sam-tabell tr.er-valgt td { background: var(--accent-soft, #fde8ea); font-weight: 600; }
+.sam-tabell .num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; }
+.sam-fot { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-2, #5b5053); }
+
 svg.chart text { font-family: var(--mono); font-size: 10.5px; fill: var(--ink-muted); }
 svg.chart .gridline { stroke: var(--grid); stroke-width: 1; }
 svg.chart .axisline { stroke: var(--axis); stroke-width: 1; }
@@ -3680,9 +3726,10 @@ const OK_SIDER = [
   { id: "start", navn: "Oversikt" },
   ...OK_OMRADER.map(o => ({ id: o.id, navn: o.navn })),
   { id: "kostnad", navn: "Kostnad per innbygger" },
-  { id: "referanse", navn: "Vadsø mot referansegruppe" },
+  { id: "sammenlign", navn: "Sammenlign" },
+  { id: "naering", navn: "Næring og kraft" },
 ];
-Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse", okStorrelser: [], okStat: "gjsnitt", okNasjonal: undefined });
+Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse", okStorrelser: [], okStat: "gjsnitt", okNasjonal: undefined, okSam: { kommune: "vadso", gruppe: "samme", stat: "gjsnitt", kat: "kost_helse" } });
 
 /* Størrelsesgrupper etter folketall ved utgangen av 4. kvartal. */
 const OK_STORRELSER = [
@@ -3693,7 +3740,7 @@ const OK_STORRELSER = [
   { id: "50000+", navn: "50 000 innb. og over", min: 50000, maks: Infinity, farge: "#3b6ea5" },
 ];
 /* Nasjonale tall etter last: «kode|år|indikator» → verdi, og kommunekodene per år. */
-let OK_NASJONAL_INDEX = null, OK_KODER_PER_AR = null;
+let OK_NASJONAL_INDEX = null, OK_KODER_PER_AR = null, OK_NAVN = new Map();
 const OK_STORRELSE_CACHE = new Map();
 
 function okLesValg() {
@@ -3705,11 +3752,12 @@ function okLesValg() {
     if (v.kostInd && IND[v.kostInd]) state.okKostInd = v.kostInd;
     if (Array.isArray(v.storrelser)) state.okStorrelser = v.storrelser.filter(id => OK_STORRELSER.some(g => g.id === id));
     if (v.stat === "gjsnitt" || v.stat === "median") state.okStat = v.stat;
+    if (v.sam && typeof v.sam === "object") state.okSam = { ...state.okSam, ...v.sam };
   } catch { /* privat modus eller ugyldig lagring: bruk standardvalget */ }
 }
 function okLagre() {
   try {
-    localStorage.setItem(OK_LAGRING, JSON.stringify({ kommuner: state.okKommuner, side: state.okSide, kostInd: state.okKostInd, storrelser: state.okStorrelser, stat: state.okStat }));
+    localStorage.setItem(OK_LAGRING, JSON.stringify({ kommuner: state.okKommuner, side: state.okSide, kostInd: state.okKostInd, storrelser: state.okStorrelser, stat: state.okStat, sam: state.okSam }));
   } catch { /* lagring ikke tilgjengelig: valget gjelder til siden lastes på nytt */ }
 }
 okLesValg();
@@ -3752,6 +3800,7 @@ async function okHentNasjonal() {
       }
     }
     OK_NASJONAL_INDEX = index;
+    OK_NAVN = new Map(svar.datasett.kommunenavn ?? []);
     OK_KODER_PER_AR = koderPerAr;
     state.okNasjonal = "klar";
   } catch (e) {
@@ -3912,13 +3961,225 @@ function okGrafHtml(ind, tittel, tekst) {
   </section>`;
 }
 
+/* ── Sammenligning mot grupper (alle Finnmark-kommuner) og næring/kraft ─────
+   Alt regnes i nettleseren fra de nasjonale kommunetallene (OK_NASJONAL_INDEX),
+   så samme test kjører for alle 18 kommuner uten nye kall til SSB. */
+const SAM_GRUPPER = [
+  { id: "samme", navn: "Kommuner i samme størrelsesgruppe" },
+  ...OK_STORRELSER.map(g => ({ id: "st:" + g.id, navn: g.navn })),
+  { id: "finnmark", navn: "Øvrige Finnmark-kommuner" },
+  { id: "alle", navn: "Alle kommuner i landet" },
+];
+const SAM_STATISTIKK = [
+  { id: "gjsnitt", navn: "Gjennomsnitt" },
+  { id: "median", navn: "Median" },
+  { id: "trim", navn: "Trimmet gjennomsnitt (10 %)" },
+];
+const SAM_NAERING = "kost_naering", SAM_KRAFT = "kost_kraft321";
+const SAM_FARGE = { kommune: "#e8112d", gruppe: "#6b6357" };
+
+function okLasterHtml() {
+  if (state.okNasjonal === "feil") return `<section class="card"><div class="empty">Kunne ikke hente nasjonale tall${state.okNasjonalFeil ? ` (${escapeHTML(state.okNasjonalFeil)})` : ""}. Prøv igjen senere.</div></section>`;
+  return `<section class="card"><div class="empty">Henter tall for alle kommuner …</div></section>`;
+}
+function samFolk(kode, ar) { return OK_NASJONAL_INDEX?.get(`${kode}|${ar}|folk`) ?? null; }
+function samKode(r, ar) {
+  const kandidater = ar >= 2024 ? [r.ssb2024] : ar >= 2020 ? [r.ssb2020] : [].concat(r.ssb2019);
+  return kandidater.find(k => samFolk(k, ar) != null) ?? kandidater[0];
+}
+function samVerdi(kode, ar, ind) { return OK_NASJONAL_INDEX?.get(`${kode}|${ar}|${ind}`) ?? null; }
+function samBand(folk) { return folk == null ? null : OK_STORRELSER.find(g => folk >= g.min && folk <= g.maks) ?? null; }
+function samGruppe(kode, ar, gruppe) {
+  if (!OK_KODER_PER_AR) return [];
+  if (gruppe === "finnmark") return REGIONS.map(r => samKode(r, ar)).filter(k => k !== kode && samFolk(k, ar) != null);
+  const alle = (OK_KODER_PER_AR.get(ar) ?? []).filter(k => k !== kode);
+  if (gruppe === "alle") return alle;
+  const b = gruppe === "samme" ? samBand(samFolk(kode, ar)) : OK_STORRELSER.find(g => "st:" + g.id === gruppe);
+  if (!b) return [];
+  return alle.filter(k => { const f = samFolk(k, ar); return f != null && f >= b.min && f <= b.maks; });
+}
+function samMiddel(v) { return v.reduce((a, b) => a + b, 0) / v.length; }
+function samMedian(v) { const t = [...v].sort((a, b) => a - b), m = t.length >> 1; return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2; }
+function samTrim(v) { const t = [...v].sort((a, b) => a - b), k = Math.floor(t.length * 0.1); return samMiddel(t.slice(k, t.length - k)); }
+function samStatVerdi(v, stat) { if (!v.length) return null; return stat === "median" ? samMedian(v) : stat === "trim" ? samTrim(v) : samMiddel(v); }
+function samKvartil(sortert, p) { const h = (sortert.length - 1) * p, lo = Math.floor(h); return sortert[lo] + (h - lo) * (sortert[Math.min(lo + 1, sortert.length - 1)] - sortert[lo]); }
+function samKommune() { return REGION_BY_KEY[state.okSam.kommune] || REGIONS[0]; }
+function samRader(ar) {
+  const s = state.okSam, r = samKommune();
+  const kode = samKode(r, ar), folk = samFolk(kode, ar);
+  const grupp = samGruppe(kode, ar, s.gruppe);
+  const rader = KOST_KOLONNER.map(k => {
+    const v = samVerdi(kode, ar, k.ind);
+    const g = samStatVerdi(grupp.map(c => samVerdi(c, ar, k.ind)).filter(x => x != null), s.stat);
+    const avvik = v != null && g != null ? v - g : null;
+    return { ind: k.ind, navn: k.kort, verdi: v, gruppe: g, avvik, mill: avvik != null && folk != null ? avvik * folk / 1e6 : null };
+  });
+  return { r, kode, folk, grupp, rader };
+}
+function samLinjeVerdi(k, y, kat) {
+  const s = state.okSam, r = samKommune(), kode = samKode(r, y);
+  if (k === "kommune") return samVerdi(kode, y, kat);
+  return samStatVerdi(samGruppe(kode, y, s.gruppe).map(c => samVerdi(c, y, kat)).filter(x => x != null), s.stat);
+}
+function samSerier() {
+  const r = samKommune();
+  const gruppeNavn = state.okSam.gruppe === "samme" ? "Samme størrelse"
+    : state.okSam.gruppe === "finnmark" ? "Øvrige Finnmark" : state.okSam.gruppe === "alle" ? "Alle i landet"
+    : (SAM_GRUPPER.find(g => g.id === state.okSam.gruppe)?.navn ?? "Gruppe").replace(" innb.", "");
+  return [
+    { key: "kommune", navn: r.navn, farge: SAM_FARGE.kommune, total: false },
+    { key: "gruppe", navn: gruppeNavn, farge: SAM_FARGE.gruppe, total: false, comparison: true },
+  ];
+}
+function samTall(v, d = 0) { return v == null || !Number.isFinite(v) ? "–" : nf(Number(v.toFixed(d)), d); }
+function samAvvik(v, d = 0) { return v == null || !Number.isFinite(v) ? "–" : (v > 0 ? "+" : "") + nf(Number(v.toFixed(d)), d); }
+function samMillTekst(v) { return v == null ? "–" : (v > 0 ? "+" : "") + nf(Number(v.toFixed(1)), 1) + " mill. kr"; }
+
+function samStolpeSvg(rader) {
+  const gyldige = rader.filter(x => x.mill != null);
+  if (!gyldige.length) return `<p class="empty">Ingen tall for valgt år.</p>`;
+  const W = 760, navnW = 170, rad = 26, top = 8;
+  const H = top + gyldige.length * rad + 8;
+  const halv = (W - navnW - 180) / 2, midX = navnW + 90 + halv;
+  const maks = Math.max(...gyldige.map(x => Math.abs(x.mill)), 0.01);
+  const deler = gyldige.map((x, i) => {
+    const y = top + i * rad, w = Math.max(2, Math.abs(x.mill) / maks * halv);
+    const opp = x.mill >= 0, xb = opp ? midX : midX - w;
+    const valgt = x.ind === state.okSam.kat;
+    return `<g class="sam-stolpe${valgt ? " er-valgt" : ""}" data-sam-kat="${x.ind}">
+      <text x="0" y="${y + 17}" class="sam-lbl">${escapeHTML(x.navn)}</text>
+      <rect x="${xb}" y="${y + 5}" width="${w}" height="16" rx="4" class="${opp ? "sam-opp" : "sam-ned"}"/>
+      <text x="${opp ? midX + w + 6 : midX - w - 6}" y="${y + 17}" text-anchor="${opp ? "start" : "end"}" class="sam-verdi">${samMillTekst(x.mill)}</text>
+    </g>`;
+  }).join("");
+  return `<svg class="chart sam-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Avvik per område i millioner kroner">
+    <line x1="${midX}" x2="${midX}" y1="0" y2="${H}" class="sam-akse"/>${deler}</svg>`;
+}
+
+function okSamHtml(ar) {
+  if (!OK_NASJONAL_INDEX) return okLasterHtml();
+  const s = state.okSam;
+  const { r, folk, grupp, rader } = samRader(ar);
+  const gruppeNavn = SAM_GRUPPER.find(g => g.id === s.gruppe)?.navn ?? "";
+  const statNavn = SAM_STATISTIKK.find(x => x.id === s.stat)?.navn ?? "";
+  const gyldige = rader.filter(x => x.mill != null);
+  const opp = gyldige.length ? gyldige.reduce((a, b) => (b.mill > a.mill ? b : a)) : null;
+  const ned = gyldige.length ? gyldige.reduce((a, b) => (b.mill < a.mill ? b : a)) : null;
+  const katNavn = KOST_KOLONNER.find(k => k.ind === s.kat)?.kort ?? "";
+  return `<div class="sam">
+    <header class="sam-hode">
+      <div class="sam-hode-tekst">
+        <p class="sam-kicker">Referansesammenligning · ${ar}</p>
+        <h2 class="sam-tittel">${escapeHTML(r.navn)} mot ${escapeHTML(gruppeNavn.charAt(0).toLowerCase() + gruppeNavn.slice(1))}</h2>
+        <p class="sam-ingress">Avvik per tjenesteområde i kroner per innbygger og i millioner kroner. Positivt avvik betyr høyere utgift enn gruppen.</p>
+      </div>
+      <div class="sam-verktoy" role="group" aria-label="Valg for sammenligning">
+        <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === s.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
+        <label>Sammenlign med <select data-sam="gruppe">${SAM_GRUPPER.map(g => `<option value="${g.id}"${g.id === s.gruppe ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
+        <label>Statistikk <select data-sam="stat">${SAM_STATISTIKK.map(g => `<option value="${g.id}"${g.id === s.stat ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
+        <label>År <select data-sam-ar>${okValgHtml(okAarListe(true), ar)}</select></label>
+      </div>
+    </header>
+    <div class="sam-kort">
+      <article class="sam-kpi sam-kpi-opp"><span>Største avvik opp</span><strong>${opp ? samMillTekst(opp.mill) : "–"}</strong><em>${opp ? escapeHTML(opp.navn) : "Ingen tall"}</em></article>
+      <article class="sam-kpi sam-kpi-ned"><span>Største avvik ned</span><strong>${ned ? samMillTekst(ned.mill) : "–"}</strong><em>${ned ? escapeHTML(ned.navn) : "Ingen tall"}</em></article>
+      <article class="sam-kpi"><span>Sammenligningsgruppe</span><strong>${grupp.length} kommuner</strong><em>${escapeHTML(statNavn)}</em></article>
+      <article class="sam-kpi"><span>Folketall ${escapeHTML(r.navn)}</span><strong>${folk != null ? samTall(folk) : "–"}</strong><em>ved utgangen av 4. kvartal ${ar}</em></article>
+    </div>
+    <section class="sam-panel">
+      <div class="sam-panel-hode"><h3>Avvik per tjenesteområde</h3><span>millioner kroner</span></div>
+      ${samStolpeSvg(rader)}
+      <div class="sam-tabell-wrap"><table class="sam-tabell">
+        <thead><tr><th>Tjenesteområde</th><th class="num">${escapeHTML(r.navn)} kr/innb.</th><th class="num">Gruppe kr/innb.</th><th class="num">Avvik kr/innb.</th><th class="num">Avvik mill. kr</th></tr></thead>
+        <tbody>${rader.map(x => `<tr class="${x.ind === s.kat ? "er-valgt" : ""}" data-sam-kat="${x.ind}" tabindex="0">
+          <td>${x.navn}</td><td class="num">${samTall(x.verdi)}</td><td class="num">${samTall(x.gruppe)}</td>
+          <td class="num">${samAvvik(x.avvik)}</td><td class="num">${samAvvik(x.mill, 1)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <p class="sam-fot">Kilde: SSB tabell 12362 (netto driftsutgifter) og 01222 (folketall). Gruppen teller ${grupp.length} kommuner og er ${escapeHTML(gruppeNavn.charAt(0).toLowerCase() + gruppeNavn.slice(1))}. Avvik i mill. kr = avvik per innbygger × ${escapeHTML(r.navn)}s folketall. Områdene summeres ikke.</p>
+    </section>
+    <section class="sam-panel">
+      <div class="sam-panel-hode">
+        <h3>${escapeHTML(katNavn)}: utvikling</h3>
+        <label class="sam-velger">Område <select data-sam="kat">${KOST_KOLONNER.map(k => `<option value="${k.ind}"${k.ind === s.kat ? " selected" : ""}>${k.kort}</option>`).join("")}</select></label>
+      </div>
+      <div data-sam-linje></div>
+      <p class="sam-fot">Kr per innbygger. Sammenligningen bruker ${escapeHTML(statNavn.toLowerCase())} av gruppen for hvert år.</p>
+    </section>
+  </div>`;
+}
+
+/* Metoder for Vadsø-tabellen (tabell 15): referansen og avviket på flere måter. */
+function samMetoder(kode, ar, kat, kraft) {
+  const grp = samGruppe(kode, ar, "samme");
+  const v = grp.map(c => samVerdi(c, ar, kat)).filter(x => x != null);
+  const vad = samVerdi(kode, ar, kat);
+  if (vad == null || v.length < 4) return [];
+  const t = [...v].sort((a, b) => a - b);
+  const q1 = samKvartil(t, 0.25), q3 = samKvartil(t, 0.75), iqr = q3 - q1;
+  const uten = v.filter(x => x >= q1 - 1.5 * iqr && x <= q3 + 1.5 * iqr);
+  const ekskl = grp.map(c => { const a = samVerdi(c, ar, kat), b = samVerdi(c, ar, kraft) ?? 0; return a == null ? null : a - b; }).filter(x => x != null);
+  const vadKraft = samVerdi(kode, ar, kraft) ?? 0;
+  return [
+    { navn: `Alle ${v.length}, ordinært gjennomsnitt`, ref: samMiddel(v), avvik: vad - samMiddel(v) },
+    { navn: `Uten ${v.length - uten.length} ekstremverdier (IQR)`, ref: samMiddel(uten), avvik: vad - samMiddel(uten) },
+    { navn: "Median", ref: samMedian(v), avvik: vad - samMedian(v) },
+    { navn: "10 % trimmet i hver ende", ref: samTrim(v), avvik: vad - samTrim(v) },
+    { navn: `Alle ${ekskl.length}, ekskl. kraftfunksjon 321`, ref: samMiddel(ekskl), avvik: (vad - vadKraft) - samMiddel(ekskl) },
+  ];
+}
+
+function okNaeringHtml(ar) {
+  if (!OK_NASJONAL_INDEX) return okLasterHtml();
+  const r = samKommune(), kode = samKode(r, ar);
+  const alle = (OK_KODER_PER_AR.get(ar) ?? []).map(k => ({
+    kode: k,
+    navn: OK_NAVN.get(k) ?? k,
+    naering: samVerdi(k, ar, SAM_NAERING),
+    kraft: samVerdi(k, ar, SAM_KRAFT) ?? 0,
+  })).filter(x => x.naering != null).sort((a, b) => a.naering - b.naering);
+  const mest = alle.slice(0, 10);
+  const valgt = alle.find(x => x.kode === kode);
+  const vis = valgt && !mest.includes(valgt) ? [...mest, valgt] : mest;
+  const metoder = samMetoder(kode, ar, SAM_NAERING, SAM_KRAFT);
+  return `<div class="sam">
+    <header class="sam-hode">
+      <div class="sam-hode-tekst">
+        <p class="sam-kicker">Næringsforvaltning · ${ar}</p>
+        <h2 class="sam-tittel">Næring og kraft</h2>
+        <p class="sam-ingress">Funksjon 321 (konsesjonskraft og kraftrettigheter) kan gi store nettoinntekter. Negative tall betyr at nettoinntektene er større enn utgiftene, og da sier tallet lite om innsatsen for næringsutvikling.</p>
+      </div>
+      <div class="sam-verktoy">
+        <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === r.key ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
+        <label>År <select data-sam-ar>${okValgHtml(okAarListe(true), ar)}</select></label>
+      </div>
+    </header>
+    <section class="sam-panel">
+      <div class="sam-panel-hode"><h3>Kommuner med lavest næringsforvaltning</h3><span>kr per innbygger</span></div>
+      <div class="sam-tabell-wrap"><table class="sam-tabell">
+        <thead><tr><th>Kommune</th><th class="num">Næringsforvaltning samlet</th><th class="num">Kraft (321)</th></tr></thead>
+        <tbody>${vis.map(x => `<tr class="${x.kode === kode ? "er-valgt" : ""}"><td>${escapeHTML(x.navn)}</td><td class="num">${samAvvik(x.naering)}</td><td class="num">${samAvvik(x.kraft)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <p class="sam-fot">Viser de ti kommunene med lavest næringsforvaltning, i tillegg til valgt kommune. Kilde: SSB tabell 12362.</p>
+    </section>
+    <section class="sam-panel">
+      <div class="sam-panel-hode"><h3>${escapeHTML(r.navn)} mot referansegruppen, på ulike metoder</h3><span>kr per innbygger</span></div>
+      ${metoder.length ? `<div class="sam-tabell-wrap"><table class="sam-tabell">
+        <thead><tr><th>Sammenligningsmetode</th><th class="num">Referanse kr/innb.</th><th class="num">${escapeHTML(r.navn)}s avvik kr/innb.</th></tr></thead>
+        <tbody>${metoder.map(m => `<tr><td>${escapeHTML(m.navn)}</td><td class="num">${samAvvik(m.ref)}</td><td class="num">${samAvvik(m.avvik)}</td></tr>`).join("")}</tbody>
+      </table></div>` : `<p class="empty">For få kommuner i referansegruppen til å beregne metodene.</p>`}
+      <p class="sam-fot">Referansegruppen er kommuner i samme størrelsesgruppe som ${escapeHTML(r.navn)}, uten ${escapeHTML(r.navn)} selv. Trimmet gjennomsnitt fjerner 10 % i hver ende. Ekstremverdier er kommuner utenfor Q1 − 1,5 × IQR og Q3 + 1,5 × IQR.</p>
+    </section>
+  </div>`;
+}
+
 function renderOkonomi(host) {
   if (state.okNasjonal === undefined) okHentNasjonal();
   const ar = okAr();
   const side = state.okSide;
   let innhold = "", graf = null;
   if (side === "start") innhold = okStartHtml(ar);
-  else if (side === "referanse") innhold = referanseSeksjon() || `<section class="card"><div class="empty">Referansetallene er ikke hentet ennå.</div></section>`;
+  else if (side === "sammenlign") innhold = okSamHtml(ar);
+  else if (side === "naering") innhold = okNaeringHtml(ar);
   else if (side === "kostnad") {
     const kostVelger = `<label class="ok-kostvelger">Område <select data-ok-kost aria-label="Område">${KOST_KOLONNER.map(k => `<option value="${k.ind}"${k.ind === state.okKostInd ? " selected" : ""}>${k.kort}</option>`).join("")}</select></label>`;
     innhold = kostVelger + okGrafHtml(state.okKostInd, IND[state.okKostInd].navn, "Netto driftsutgifter per innbygger i kroner, etter SSBs funksjonsgrupper. Gruppene summeres ikke til en total. Negative tall betyr at inntektene på området er større enn utgiftene.");
@@ -3929,7 +4190,7 @@ function renderOkonomi(host) {
     graf = o.ind;
   }
   host.innerHTML = `<div class="ok-side">
-    ${okVelgerHtml()}
+    ${side === "sammenlign" || side === "naering" ? "" : okVelgerHtml()}
     ${okNavHtml()}
     ${innhold}
   </div>`;
@@ -3940,6 +4201,11 @@ function renderOkonomi(host) {
   if (state.okApen) {
     const sok = host.querySelector("[data-ok-sok]");
     if (sok && state.okFokus) { sok.focus(); sok.setSelectionRange(sok.value.length, sok.value.length); }
+  }
+  const samLinje = host.querySelector("[data-sam-linje]");
+  if (samLinje && OK_NASJONAL_INDEX) {
+    const kat = state.okSam.kat;
+    lineChart(samLinje, { ind: kat, series: samSerier(), ys: okYears(), norm: "abs", valueOf: (k, y) => samLinjeVerdi(k, y, kat) });
   }
   state.okFokus = false;
 }
@@ -4021,6 +4287,8 @@ async function okEksporterPng(ind, tittel) {
 document.addEventListener("click", ev => {
   const velger = document.querySelector("[data-ok-velger]");
   if (state.okApen && velger && !velger.contains(ev.target)) { state.okApen = false; render(); return; }
+  const samKat = ev.target.closest("[data-sam-kat]");
+  if (samKat) { state.okSam = { ...state.okSam, kat: samKat.dataset.samKat }; okLagre(); render(); return; }
   const eksport = ev.target.closest("[data-ok-png],[data-ok-csv]");
   if (eksport) {
     if (eksport.hasAttribute("data-ok-csv")) okEksporterCsv(eksport.dataset.okInd);
@@ -4057,6 +4325,8 @@ document.addEventListener("change", ev => {
     okLagre(); render();
   }
   else if (s.matches?.("[data-ok-stat]")) { state.okStat = s.dataset.okStat; OK_STORRELSE_CACHE.clear(); okLagre(); render(); }
+  else if (s.matches?.("[data-sam]")) { state.okSam = { ...state.okSam, [s.dataset.sam]: s.value }; okLagre(); render(); }
+  else if (s.matches?.("[data-sam-ar]")) { state.okAr = Number(s.value); okLagre(); render(); }
 });
 
 tabsEl.innerHTML = TABS_SYNLIG.map(t =>

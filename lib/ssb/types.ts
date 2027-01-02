@@ -63,6 +63,8 @@ export interface Datasett {
   mandater?: Mandatrad[]
   referanse?: Referanserad[]
   kommunetall?: Kommuneverdi[]
+  /** [kommunekode, navn] for alle kommuner i landet (KLASS 131). */
+  kommunenavn?: Array<[string, string]>
   /** region → år → kommunekodene tallene faktisk ble hentet under. */
   kodebruk: Record<string, Record<number, string[]>>
   /** Ting som gikk bra nok til å fortsette, men som noen bør se på. */
