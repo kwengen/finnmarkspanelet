@@ -329,6 +329,7 @@ main { padding: 18px 20px 56px; display: grid; gap: 16px; }
 /* ── Chart ──────────────────────────────────────────────────────────────── */
 .chart-wrap { position: relative; }
 svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+svg.chart.linje-chart { max-width: 760px; }
 .agesum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; margin: 2px 0 12px; }
 .agesum em { color: var(--ink-2, #6b6357); font-style: normal; }
 /* Oversikt som dashboard (alternativ B): lys flate, kortrutenett og tydelige tall. */
@@ -1763,7 +1764,7 @@ function lineChart(container, { ind, series, ys, norm, valueOf, markerShape }) {
   const X = y => ml + (ys.length === 1 ? iw / 2 : (y - ys[0]) / (ys[ys.length - 1] - ys[0]) * iw);
   const Y = v => mt + ih - (v - y0) / (y1 - y0) * ih;
 
-  const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const svg = el("svg", { class: "chart linje-chart", viewBox: `0 0 ${W} ${H}`, role: "img" });
   svg.appendChild(el("title")).textContent =
     `${IND[ind].navn} ${state.from}–${state.to} for ${data.map(d => d.navn).join(", ")}`;
 
@@ -4228,7 +4229,7 @@ function samTrim(v) { const t = [...v].sort((a, b) => a - b), k = Math.floor(t.l
 function samStatVerdi(v, stat) { if (!v.length) return null; return stat === "median" ? samMedian(v) : stat === "trim" ? samTrim(v) : samMiddel(v); }
 function samKvartil(sortert, p) { const h = (sortert.length - 1) * p, lo = Math.floor(h); return sortert[lo] + (h - lo) * (sortert[Math.min(lo + 1, sortert.length - 1)] - sortert[lo]); }
 function samKommune() { return REGION_BY_KEY[state.okSam.kommune] || REGIONS[0]; }
-const SAM_GRUPPE_FARGE = ["#2f5d7c", "#d4a373", "#7a9e87", "#a47c9c", "#c98b6b", "#5c7a99", "#9a8c6c"];
+const SAM_GRUPPE_FARGE = ["#3d4f5c", "#c8693f", "#7a9e87", "#a47c9c", "#5c7a99", "#9a8c6c", "#d4a373"];
 const AREA_FARGE = ["#e8112d", "#2f6fb0", "#1f7a4d", "#d9692b"];
 function samGruppeNavn(id) {
   return id === "samme" ? "Samme størrelse" : id === "finnmark" ? "Øvrige Finnmark" : id === "alle" ? "Alle i landet"
@@ -4315,7 +4316,7 @@ function samStolpeSvg(grupper) {
   for (const k of rekke) {
     const rader = grupper.map((g, gi) => ({ gi, x: g.rader.find(r => r.ind === k.ind) })).filter(o => o.x && o.x.mill != null);
     const bh = k.barn ? 8 : 14;
-    const steg = bh * 0.3; // 70 % overlapp: hver søyle dekker 70 % av den over
+    const steg = bh * 0.5; // 50 % overlapp: hver søyle dekker halvparten av den over
     const h = bh + Math.max(0, rader.length - 1) * steg;
     const mid = y + h / 2;
     midtY[k.ind] = mid;
