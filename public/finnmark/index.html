@@ -331,6 +331,26 @@ main { padding: 18px 20px 56px; display: grid; gap: 16px; }
 svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .agesum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; margin: 2px 0 12px; }
 .agesum em { color: var(--ink-2, #6b6357); font-style: normal; }
+/* Oversikt som dashboard (alternativ B): lys flate, kortrutenett og tydelige tall. */
+.dash-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 14px; }
+.dash-bar label, .dash-kontroll label { display: grid; gap: 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); }
+.dash-bar select, .dash-kontroll select { font: inherit; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; padding: 7px 30px 7px 10px; border: 1px solid var(--line, #d9cfd1); border-radius: 10px; background: var(--surface, #fff); color: var(--ink, #191113); min-width: 170px; }
+.dash-hint { font-size: 12.5px; color: var(--ink-2, #5b5053); padding-bottom: 8px; }
+.dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.dash-kpi { grid-column: span 3; background: var(--surface, #fff); border: 1px solid var(--line, #eadfe0); border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(20,30,60,.05), 0 4px 16px rgba(20,30,60,.03); display: flex; flex-direction: column; }
+.dash-t { font-size: 12.5px; font-weight: 600; color: var(--ink-2, #5b5053); }
+.dash-big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; margin: 6px 0 4px; }
+.dash-enhet { font-size: 12.5px; font-weight: 500; color: var(--ink-2, #5b5053); letter-spacing: 0; }
+.dash-badge { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 7px; background: var(--paper-2, #f4eff0); color: var(--ink-2, #5b5053); }
+.dash-spark { width: 100%; height: 40px; margin: 10px 0 8px; }
+.dash-mini { margin-top: auto; }
+.dash-panel { background: var(--surface, #fff); border: 1px solid var(--line, #eadfe0); border-radius: 14px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(20,30,60,.05), 0 4px 16px rgba(20,30,60,.03); }
+.dash-s5 { grid-column: span 5; }
+.dash-s7 { grid-column: span 7; }
+.dash-ph { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.dash-ph h2 { margin: 0; font-size: 17px; letter-spacing: -.005em; }
+.dash-kontroll { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+@media (max-width: 960px) { .dash > * { grid-column: 1 / -1 !important; } }
 .ok-eksport { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 10px; font-size: 13px; }
 /* Sammenligning og næring: egen visuell språkbruk, bygget på sidens tokens. */
 .ok-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--paper-2, #f4eff0); border-radius: 12px; border: 1px solid var(--line, #eadfe0); }
@@ -359,7 +379,7 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sam-panel-hode h3 { margin: 0; font-size: 17px; letter-spacing: -.005em; }
 .sam-panel-hode > span { font: 12px var(--mono); color: var(--ink-2, #5b5053); }
 .sam-svg { margin: 4px 0 12px; }
-.sam-svg text { font-family: inherit; }
+svg.chart.sam-svg text { font-family: inherit; }
 .sam-svg .sam-lbl { font-size: 13px; fill: var(--ink, #191113); }
 .sam-svg .sam-verdi { font: 600 12px var(--mono); fill: var(--ink-2, #5b5053); }
 .sam-svg .sam-akse { stroke: var(--axis, #9b9092); stroke-width: 1; }
@@ -3929,43 +3949,57 @@ function okNavHtml() {
     `<button type="button" data-ok-side="${o.id}" aria-current="${o.id === state.okSide ? "page" : "false"}">${o.navn}</button>`).join("")}</nav>`;
 }
 
+function okSpark(vals, farge) {
+  if (vals.length < 2) return "";
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * 200},${37 - ((v - lo) / span) * 32}`).join(" ");
+  return `<svg viewBox="0 0 200 40" preserveAspectRatio="none" class="dash-spark" aria-hidden="true"><polyline fill="none" stroke="${farge}" stroke-width="2" stroke-linejoin="round" points="${pts}"/></svg>`;
+}
+
 function okStartHtml(ar) {
   if (!state.okKommuner.length) {
     return `<section class="card"><div class="empty">Velg minst én kommune for å se tallene.</div></section>`;
   }
-  const kort = OK_OMRADER.map(o => `
-    <section class="card ok-kort">
-      <div class="card-head"><h2>${o.navn}</h2><span class="unit">${IND[o.ind].enhet} · ${ar}</span></div>
-      <ul class="ok-tall-liste">${state.okKommuner.map(k => `<li><span class="ok-prikk" style="background:${colorOf(k)}"></span><span>${escapeHTML(nameOf(k))}</span><strong>${fmt(okVerdi(k, ar, o.ind), o.ind, "abs")}</strong></li>`).join("")}${okSerier().filter(x => x.comparison).map(x => `<li><span class="ok-prikk" style="background:${x.farge}"></span><span>${escapeHTML(x.navn)}</span><strong>${fmt(okVerdi(x.key, ar, o.ind), o.ind, "abs")}</strong></li>`).join("")}</ul>
-      <button type="button" class="ok-lenke" data-ok-side="${o.id}">Se utvikling og tabell →</button>
-    </section>`).join("");
+  const k0 = state.okKommuner[0];
+  const ys = okYears();
+  const kpi = OK_OMRADER.map((o, i) => {
+    const v = okVerdi(k0, ar, o.ind), f = okVerdi(k0, ar - 1, o.ind);
+    const d = v != null && f != null ? v - f : null;
+    const spark = okSpark(ys.map(y => okVerdi(k0, y, o.ind)).filter(x => x != null), "var(--accent)");
+    return `<article class="dash-kpi">
+      <div class="dash-t">${o.navn}</div>
+      <div class="dash-big">${fmt(v, o.ind, "abs")} <span class="dash-enhet">${IND[o.ind].enhet}</span></div>
+      <span class="dash-badge">${d == null ? `${escapeHTML(nameOf(k0))} · ${ar}` : `${d > 0 ? "▲" : d < 0 ? "▼" : "•"} ${nf(Math.abs(d), IND[o.ind].dec)} fra ${ar - 1}`}</span>
+      ${spark}
+      <ul class="ok-tall-liste dash-mini">${state.okKommuner.map(k => `<li><span class="ok-prikk" style="background:${colorOf(k)}"></span><span>${escapeHTML(nameOf(k))}</span><strong>${fmt(okVerdi(k, ar, o.ind), o.ind, "abs")}</strong></li>`).join("")}</ul>
+      <button type="button" class="ok-lenke" data-ok-side="${o.id}">Utvikling og tabell →</button>
+    </article>`;
+  }).join("");
 
-  const kostInd = ["kost_helse", "kost_grunnskole", "kost_barnehage", "kost_sosial", "kost_barnevern"];
-  const kostTabell = `<section class="card ok-kort ok-kort-bred">
-      <div class="card-head"><h2>Kostnad per innbygger</h2><span class="unit">kr · ${ar}</span></div>
+  const kostInd = ["kost_helse", "kost_grunnskole", "kost_barnehage", "kost_sosial"];
+  const kostTabell = `<section class="dash-panel dash-s5">
+      <div class="dash-ph"><h2>Kostnad per innbygger</h2><span class="unit">kr · ${ar}</span></div>
       <div class="table-scroll"><table><thead><tr><th>Kommune</th>${kostInd.map(i => `<th>${IND[i].navn.replace(" – kr per innbygger", "")}</th>`).join("")}</tr></thead>
       <tbody>${state.okKommuner.map(k => `<tr><td>${escapeHTML(nameOf(k))}</td>${kostInd.map(i => `<td>${fmt(value(k, ar, i, "abs"), i, "abs")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
       <button type="button" class="ok-lenke" data-ok-side="kostnad">Alle områder og utvikling →</button>
     </section>`;
 
-  const r = (kode, m) => REF_INDEX.get(`${kode}|${ar}|${m}`);
-  const folk = REF_INDEX.get(`_folk|${ar}|vadso`);
-  const refRader = [["FGK9", "Helse og omsorg"], ["FGK12", "Sosialsektoren (uten barnevern)"], ["FGK13", "Barnevern"], ["FGK8b", "Grunnskole"], ["FGK7", "Barnehage"], ["FGK1b", "Administrasjon"]]
-    .map(([kode, navn]) => {
-      const v = r(kode, "vadso"), g = r(kode, "gjsnitt");
-      const mill = v != null && g != null && folk ? (v - g) * folk / 1e6 : null;
-      return `<li><span class="ok-prikk" style="background:var(--s1)"></span><span>${navn}</span><strong>${mill == null ? "–" : (mill > 0 ? "+" : "") + nf(mill, 1) + " mill. kr"}</strong></li>`;
-    }).join("");
-  const referanseKort = `<section class="card ok-kort ok-kort-bred">
-      <div class="card-head"><h2>Vadsø mot referansegruppe</h2><span class="unit">avvik i mill. kr · ${ar}</span></div>
-      ${REF_INDEX.has(`_ref|${ar}|n`)
-        ? `<ul class="ok-tall-liste">${refRader}</ul><p class="cap-note">Positivt avvik betyr høyere utgift enn gjennomsnittet i referansegruppen.</p>`
-        : `<div class="empty">Referansetallene finnes ikke for ${ar}.</div>`}
-      <button type="button" class="ok-lenke" data-ok-side="referanse">Se hele tabellen →</button>
+  const sam = OK_NASJONAL_INDEX ? samRader(ar) : null;
+  const avvik = `<section class="dash-panel dash-s7">
+      <div class="dash-ph"><h2>Avvik mot gruppe</h2><span class="unit">mill. kr · ${ar}</span></div>
+      <div class="dash-kontroll">
+        <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === state.okSam.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
+        <label>Gruppe <select data-sam="gruppe">${SAM_GRUPPER.map(g => `<option value="${g.id}"${g.id === state.okSam.gruppe ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
+      </div>
+      ${sam ? samStolpeSvg(sam.rader) : okLasterHtml()}
+      <button type="button" class="ok-lenke" data-ok-side="sammenlign">Full sammenligning →</button>
     </section>`;
 
-  return `<div class="ok-kortrad">${kort}${kostTabell}${referanseKort}</div>
-    <div class="ok-ar"><label>Tallår <select data-ok-ar aria-label="Tallår">${okValgHtml(okAarListe(false), ar)}</select></label></div>`;
+  return `<div class="dash-bar">
+      <label>År <select data-ok-ar aria-label="Tallår">${okValgHtml(okAarListe(false), ar)}</select></label>
+      <span class="dash-hint">Nøkkeltallene viser ${escapeHTML(nameOf(k0))}. Alle valgte kommuner vises under hvert kort.</span>
+    </div>
+    <div class="dash">${kpi}${avvik}${kostTabell}</div>`;
 }
 
 function okGrafHtml(ind, tittel, tekst) {
