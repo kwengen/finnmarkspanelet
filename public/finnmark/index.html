@@ -378,6 +378,9 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sam-dd-panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 280px; max-height: 380px; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--line, #d9cfd1); border-radius: 12px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(20, 20, 30, .15); display: grid; gap: 8px; }
 .sam-dd-gruppe { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); margin-top: 6px; }
 .sam-kode { font-weight: 600; color: var(--ink-2, #5b5053); }
+.sam-dd-panel [hidden] { display: none !important; }
+.sam-sok { width: 100%; box-sizing: border-box; margin-bottom: 6px; padding: 6px 10px; font: inherit; font-size: 13.5px; border: 1px solid var(--line, #d9cfd1); border-radius: 6px; }
+.sam-tom { font-size: 13px; color: var(--ink-2, #5b5053); margin: 6px 0; }
 .sam-dd-panel .sam-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .sam-verktoy select:focus, .sam-velger select:focus { outline: 2px solid var(--accent, #e8112d); outline-offset: 1px; }
 .sam-kort { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
@@ -4144,9 +4147,16 @@ const SAM_UNDER = [
   { ind: "kost_f392", kode: "392", kort: "Tilskudd til tros- og livssynssamfunn", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
   { ind: "kost_f393", kode: "393", kort: "Gravplasser og krematorier", gruppe: "Plan, næring, samferdsel, kultur og øvrig" }
 ];
+/* Underkategorier per hovedområde. Kun det som er dokumentert i SSBs arbeidsgruppemandat (2023):
+   barnehage og grunnskole. Øvrige hovedområder har ingen underkategorier ennå. */
+const SAM_UNDER_OMRADE = { kost_barnehage: ["201", "211", "221"], kost_grunnskole: ["202", "213", "215", "222", "223"] };
+const SAM_UNDER_HOVED = SAM_UNDER.map(u => {
+  const omrade = Object.keys(SAM_UNDER_OMRADE).find(o => SAM_UNDER_OMRADE[o].includes(u.kode)) ?? null;
+  return { ...u, omrade, gruppe: omrade ? KOST_KOLONNER.find(k => k.ind === omrade).kort : u.gruppe };
+}).sort((a, b) => Object.keys(SAM_UNDER_OMRADE).indexOf(a.omrade) - Object.keys(SAM_UNDER_OMRADE).indexOf(b.omrade) || a.kode.localeCompare(b.kode));
 const SAM_OMRADER = [
   ...KOST_KOLONNER.map(k => ({ ind: k.ind, kort: k.kort, gruppe: "Hovedområder" })),
-  ...SAM_UNDER,
+  ...SAM_UNDER_HOVED,
 ];
 const SAM_GRUPPER = [
   { id: "samme", navn: "Kommuner i samme størrelsesgruppe" },
@@ -4213,7 +4223,11 @@ function samValgteGrupper() {
   return valgt.length ? valgt : ["samme"];
 }
 function samKater() {
-  const valgt = (state.okSam.kater ?? []).filter(ind => SAM_OMRADER.some(k => k.ind === ind));
+  const alle = (state.okSam.kater ?? []).filter(ind => SAM_OMRADER.some(k => k.ind === ind));
+  const valgt = alle.filter(ind => {
+    const u = SAM_UNDER_HOVED.find(x => x.ind === ind);
+    return !u || (u.omrade && alle.includes(u.omrade));
+  });
   return valgt.length ? valgt : KOST_KOLONNER.map(k => k.ind);
 }
 function samRader(ar) {
@@ -4281,17 +4295,29 @@ document.addEventListener("toggle", e => {
   const d = e.target;
   if (d instanceof HTMLDetailsElement && d.dataset.dd) { d.open ? samAapneDD.add(d.dataset.dd) : samAapneDD.delete(d.dataset.dd); }
 }, true);
-function samDropdown(id, etikett, valg, attr, ekstra = "") {
+/* Søketekst per nedfallsmeny. Bevares over at siden tegnes på nytt. */
+const samSok = {};
+function samDropdown(id, etikett, valg, attr, ekstra = "", tomTekst = "") {
   const antall = valg.filter(v => v.on).length;
-  let gruppe = null;
-  const rader = valg.map(v => {
-    const overskrift = v.gruppe && v.gruppe !== gruppe ? `<div class="sam-dd-gruppe">${escapeHTML(v.gruppe)}</div>` : "";
-    gruppe = v.gruppe ?? gruppe;
-    return `${overskrift}<label class="sam-chk" title="${escapeHTML(v.title ?? "")}"><input type="checkbox" ${attr}="${v.id}"${v.on ? " checked" : ""}> ${v.kode ? `<span class="sam-kode">${v.kode}</span> ` : ""}${escapeHTML(v.navn)}</label>`;
+  const q = (samSok[id] ?? "").trim().toLowerCase();
+  const treff = v => !q || `${v.navn} ${v.kode ?? ""}`.toLowerCase().includes(q);
+  const grupper = [];
+  for (const v of valg) {
+    const g = v.gruppe ?? "";
+    if (!grupper.length || grupper.at(-1).navn !== g) grupper.push({ navn: g, items: [] });
+    grupper.at(-1).items.push(v);
+  }
+  const rader = grupper.map(G => {
+    const synlige = G.items.filter(treff);
+    if (!synlige.length) return "";
+    const overskrift = G.navn ? `<div class="sam-dd-gruppe">${escapeHTML(G.navn)}</div>` : "";
+    return overskrift + synlige.map(v => `<label class="sam-chk" title="${escapeHTML(v.title ?? "")}"><input type="checkbox" ${attr}="${v.id}"${v.on ? " checked" : ""}> ${v.kode ? `<span class="sam-kode">${v.kode}</span> ` : ""}${escapeHTML(v.navn)}</label>`).join("");
   }).join("");
+  const sok = `<input type="search" class="sam-sok" data-sam-sok="${id}" value="${escapeHTML(samSok[id] ?? "")}" placeholder="Søk i ${escapeHTML(etikett.toLowerCase())}" aria-label="Søk i ${escapeHTML(etikett)}">`;
+  const tom = !valg.length && tomTekst ? `<p class="sam-tom">${escapeHTML(tomTekst)}</p>` : "";
   return `<details class="sam-dd" data-dd="${id}"${samAapneDD.has(id) ? " open" : ""}>
     <summary><span class="sam-dd-etikett">${etikett}</span><span class="sam-dd-verdi">${antall} valgt</span></summary>
-    <div class="sam-dd-panel">${ekstra}${rader}</div>
+    <div class="sam-dd-panel">${sok}${ekstra}${rader}${tom}</div>
   </details>`;
 }
 
@@ -4341,7 +4367,8 @@ function okSamHtml(ar) {
       <div class="sam-verktoy" role="group" aria-label="Valg for sammenligning">
         <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === s.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
         ${samDropdown("gruppe", "Sammenlign med", SAM_GRUPPER.map(g => ({ id: g.id, navn: g.navn, title: SAM_DEF[g.id] ?? "", on: valgte.includes(g.id) })), "data-sam-gruppe")}
-        ${samDropdown("omrade", "Tjenesteområder", SAM_OMRADER.map(k => ({ id: k.ind, navn: k.kort, kode: k.kode, gruppe: k.gruppe, on: kater.includes(k.ind) })), "data-sam-kater", `<button type="button" class="ok-lenke" data-sam-kat-alle="1">Velg alle</button>`)}
+        ${samDropdown("omrade", "Tjenesteområder", KOST_KOLONNER.map(k => ({ id: k.ind, navn: k.kort, on: kater.includes(k.ind) })), "data-sam-kater", `<button type="button" class="ok-lenke" data-sam-kat-alle="1">Velg alle</button>`)}
+        ${samDropdown("under", "Underkategorier", SAM_UNDER_HOVED.filter(u => u.omrade && kater.includes(u.omrade)).map(u => ({ id: u.ind, navn: u.kort, kode: u.kode, gruppe: u.gruppe, on: kater.includes(u.ind) })), "data-sam-kater", "", "Velg Barnehage eller Grunnskole i Tjenesteområder for å se underkategorier.")}
         <label title="${SAM_DEF[s.stat] ?? ""}">Statistikk <select data-sam="stat">${SAM_STATISTIKK.map(g => `<option value="${g.id}" title="${SAM_DEF[g.id] ?? ""}"${g.id === s.stat ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
         <label>År <select data-sam-ar>${okValgHtml(okAarListe(true), ar)}</select></label>
       </div>
@@ -4547,7 +4574,20 @@ async function okEksporterPng(ind, tittel) {
   canvas.toBlob(blob => okLastNed(blob, `kommuneokonomi-${ind}.png`), "image/png");
 }
 
+document.addEventListener("input", ev => {
+  const felt = ev.target;
+  if (!felt.dataset?.samSok) return;
+  samSok[felt.dataset.samSok] = felt.value;
+  const q = felt.value.trim().toLowerCase();
+  let overskrift = null, synlig = false;
+  for (const el of [...felt.closest(".sam-dd-panel").children]) {
+    if (el.classList.contains("sam-dd-gruppe")) { if (overskrift) overskrift.hidden = !synlig; overskrift = el; synlig = false; }
+    else if (el.classList.contains("sam-chk")) { el.hidden = !!q && !el.textContent.toLowerCase().includes(q); synlig ||= !el.hidden; }
+  }
+  if (overskrift) overskrift.hidden = !synlig;
+});
 document.addEventListener("click", ev => {
+  document.querySelectorAll("details.sam-dd[open]").forEach(d => { if (!d.contains(ev.target)) d.open = false; });
   const velger = document.querySelector("[data-ok-velger]");
   if (state.okApen && velger && !velger.contains(ev.target)) { state.okApen = false; render(); return; }
   const samKat = ev.target.closest("[data-sam-kat]");
@@ -4605,7 +4645,12 @@ document.addEventListener("change", ev => {
   }
   else if (s.matches?.("[data-sam-kater]")) {
     const valgt = new Set(samKater());
-    if (s.checked) valgt.add(s.dataset.samKater); else valgt.delete(s.dataset.samKater);
+    const ind = s.dataset.samKater;
+    if (s.checked) valgt.add(ind);
+    else {
+      valgt.delete(ind);
+      SAM_UNDER_HOVED.filter(u => u.omrade === ind).forEach(u => valgt.delete(u.ind));
+    }
     if (!valgt.size) { s.checked = true; return; }
     state.okSam = { ...state.okSam, kater: SAM_OMRADER.map(k => k.ind).filter(i => valgt.has(i)) };
     okLagre(); render();
