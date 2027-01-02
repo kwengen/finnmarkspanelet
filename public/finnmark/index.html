@@ -363,9 +363,13 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sam-kicker { margin: 0 0 6px; font: 600 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text, #b80a20); }
 .sam-tittel { margin: 0 0 8px; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; color: var(--ink, #191113); }
 .sam-ingress { margin: 0; color: var(--ink-2, #5b5053); font-size: 14px; line-height: 1.5; }
-.sam-verktoy { display: flex; flex-wrap: wrap; gap: 10px; }
+.sam-verktoy { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .sam-verktoy label, .sam-velger { display: grid; gap: 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); }
 .sam-verktoy select, .sam-velger select { font: inherit; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; padding: 8px 32px 8px 12px; border-radius: 10px; border: 1px solid var(--line, #d9cfd1); background: var(--surface, #fff); color: var(--ink, #191113); min-width: 170px; }
+.sam-grupper { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 240px; }
+.sam-grupper legend { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); padding: 0; margin-bottom: 4px; }
+.sam-grupper .sam-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.sam-omrade-rutenett { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin-bottom: 8px; }
 .sam-verktoy select:focus, .sam-velger select:focus { outline: 2px solid var(--accent, #e8112d); outline-offset: 1px; }
 .sam-kort { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .sam-kpi { background: var(--surface, #fff); border: 1px solid var(--line, #eadfe0); border-radius: 14px; padding: 16px 18px; display: grid; gap: 4px; box-shadow: 0 1px 2px rgba(25,17,19,.04); }
@@ -3784,7 +3788,7 @@ const OK_SIDER = [
   { id: "sammenlign", navn: "Sammenlign" },
   { id: "naering", navn: "Næring og kraft" },
 ];
-Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse", okStorrelser: [], okStat: "gjsnitt", okNasjonal: undefined, okSam: { kommune: "vadso", gruppe: "samme", stat: "gjsnitt", kat: "kost_helse" } });
+Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse", okStorrelser: [], okStat: "gjsnitt", okNasjonal: undefined, okSam: { kommune: "vadso", grupper: ["samme"], stat: "gjsnitt", kater: null } });
 
 /* Størrelsesgrupper etter folketall ved utgangen av 4. kvartal. */
 const OK_STORRELSER = [
@@ -3807,7 +3811,11 @@ function okLesValg() {
     if (v.kostInd && IND[v.kostInd]) state.okKostInd = v.kostInd;
     if (Array.isArray(v.storrelser)) state.okStorrelser = v.storrelser.filter(id => OK_STORRELSER.some(g => g.id === id));
     if (v.stat === "gjsnitt" || v.stat === "median") state.okStat = v.stat;
-    if (v.sam && typeof v.sam === "object") state.okSam = { ...state.okSam, ...v.sam };
+    if (v.sam && typeof v.sam === "object") {
+      const { gruppe, grupper, kat, ...resten } = v.sam;
+      const liste = Array.isArray(grupper) ? grupper : [typeof gruppe === "string" ? gruppe : "samme"];
+      state.okSam = { ...state.okSam, ...resten, grupper: liste.filter(id => typeof id === "string"), kater: Array.isArray(v.sam.kater) ? v.sam.kater : null };
+    }
   } catch { /* privat modus eller ugyldig lagring: bruk standardvalget */ }
 }
 function okLagre() {
@@ -3989,9 +3997,9 @@ function okStartHtml(ar) {
       <div class="dash-ph"><h2>Avvik mot gruppe</h2><span class="unit">mill. kr · ${ar}</span></div>
       <div class="dash-kontroll">
         <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === state.okSam.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
-        <label>Gruppe <select data-sam="gruppe">${SAM_GRUPPER.map(g => `<option value="${g.id}"${g.id === state.okSam.gruppe ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
+        <label>Gruppe <select data-sam="gruppe">${SAM_GRUPPER.map(g => `<option value="${g.id}"${g.id === samValgteGrupper()[0] ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
       </div>
-      ${sam ? samStolpeSvg(sam.rader) : okLasterHtml()}
+      ${sam ? samStolpeSvg(sam.grupper.slice(0, 1)) : okLasterHtml()}
       <button type="button" class="ok-lenke" data-ok-side="sammenlign">Full sammenligning →</button>
     </section>`;
 
@@ -4087,50 +4095,71 @@ function samTrim(v) { const t = [...v].sort((a, b) => a - b), k = Math.floor(t.l
 function samStatVerdi(v, stat) { if (!v.length) return null; return stat === "median" ? samMedian(v) : stat === "trim" ? samTrim(v) : samMiddel(v); }
 function samKvartil(sortert, p) { const h = (sortert.length - 1) * p, lo = Math.floor(h); return sortert[lo] + (h - lo) * (sortert[Math.min(lo + 1, sortert.length - 1)] - sortert[lo]); }
 function samKommune() { return REGION_BY_KEY[state.okSam.kommune] || REGIONS[0]; }
+const SAM_GRUPPE_FARGE = ["#6b6357", "#2f6fb0", "#1f7a4d", "#8a4fb0", "#d9692b", "#0f766e", "#b45309"];
+const AREA_FARGE = ["#e8112d", "#2f6fb0", "#1f7a4d", "#d9692b"];
+function samGruppeNavn(id) {
+  return id === "samme" ? "Samme størrelse" : id === "finnmark" ? "Øvrige Finnmark" : id === "alle" ? "Alle i landet"
+    : (SAM_GRUPPER.find(g => g.id === id)?.navn ?? "Gruppe").replace(" innb.", "");
+}
+function samValgteGrupper() {
+  const valgt = (state.okSam.grupper ?? []).filter(id => SAM_GRUPPER.some(g => g.id === id));
+  return valgt.length ? valgt : ["samme"];
+}
+function samKater() {
+  const valgt = (state.okSam.kater ?? []).filter(ind => KOST_KOLONNER.some(k => k.ind === ind));
+  return valgt.length ? valgt : KOST_KOLONNER.map(k => k.ind);
+}
 function samRader(ar) {
   const s = state.okSam, r = samKommune();
   const kode = samKode(r, ar), folk = samFolk(kode, ar);
-  const grupp = samGruppe(kode, ar, s.gruppe);
-  const rader = KOST_KOLONNER.map(k => {
-    const v = samVerdi(kode, ar, k.ind);
-    const g = samStatVerdi(grupp.map(c => samVerdi(c, ar, k.ind)).filter(x => x != null), s.stat);
-    const avvik = v != null && g != null ? v - g : null;
-    return { ind: k.ind, navn: k.kort, verdi: v, gruppe: g, avvik, mill: avvik != null && folk != null ? avvik * folk / 1e6 : null };
+  const grupper = samValgteGrupper().map(id => {
+    const kommuner = samGruppe(kode, ar, id);
+    const rader = KOST_KOLONNER.map(k => {
+      const v = samVerdi(kode, ar, k.ind);
+      const g = samStatVerdi(kommuner.map(c => samVerdi(c, ar, k.ind)).filter(x => x != null), s.stat);
+      const avvik = v != null && g != null ? v - g : null;
+      return { ind: k.ind, navn: k.kort, verdi: v, gruppe: g, avvik, mill: avvik != null && folk != null ? avvik * folk / 1e6 : null };
+    });
+    return { id, navn: samGruppeNavn(id), kommuner, rader };
   });
-  return { r, kode, folk, grupp, rader };
+  return { r, kode, folk, grupper };
 }
-function samLinjeVerdi(k, y, kat) {
+/* Linjer: k er "kat:kommune:<ind>" eller "kat:gruppe:<ind>" (gruppe = første valgte gruppe). */
+function samLinjeVerdi(k, y) {
   const s = state.okSam, r = samKommune(), kode = samKode(r, y);
-  if (k === "kommune") return samVerdi(kode, y, kat);
-  return samStatVerdi(samGruppe(kode, y, s.gruppe).map(c => samVerdi(c, y, kat)).filter(x => x != null), s.stat);
+  const [, rolle, ind] = k.split(":");
+  if (rolle === "kommune") return samVerdi(kode, y, ind);
+  return samStatVerdi(samGruppe(kode, y, samValgteGrupper()[0]).map(c => samVerdi(c, y, ind)).filter(x => x != null), s.stat);
 }
-function samSerier() {
-  const r = samKommune();
-  const gruppeNavn = state.okSam.gruppe === "samme" ? "Samme størrelse"
-    : state.okSam.gruppe === "finnmark" ? "Øvrige Finnmark" : state.okSam.gruppe === "alle" ? "Alle i landet"
-    : (SAM_GRUPPER.find(g => g.id === state.okSam.gruppe)?.navn ?? "Gruppe").replace(" innb.", "");
-  return [
-    { key: "kommune", navn: r.navn, farge: SAM_FARGE.kommune, total: false },
-    { key: "gruppe", navn: gruppeNavn, farge: SAM_FARGE.gruppe, total: false, comparison: true },
-  ];
+function samUtviklingSerier() {
+  const r = samKommune(), gruppe = samGruppeNavn(samValgteGrupper()[0]);
+  return samKater().slice(0, 4).flatMap((ind, i) => {
+    const navn = KOST_KOLONNER.find(k => k.ind === ind)?.kort ?? ind;
+    return [
+      { key: `kat:kommune:${ind}`, navn: `${navn} · ${r.navn}`, farge: AREA_FARGE[i], total: false },
+      { key: `kat:gruppe:${ind}`, navn: `${navn} · ${gruppe}`, farge: AREA_FARGE[i], total: false, comparison: true },
+    ];
+  });
 }
 function samTall(v, d = 0) { return v == null || !Number.isFinite(v) ? "–" : nf(Number(v.toFixed(d)), d); }
 function samAvvik(v, d = 0) { return v == null || !Number.isFinite(v) ? "–" : (v > 0 ? "+" : "") + nf(Number(v.toFixed(d)), d); }
 function samMillTekst(v) { return v == null ? "–" : (v > 0 ? "+" : "") + nf(Number(v.toFixed(1)), 1) + " mill. kr"; }
 
-function samStolpeSvg(rader) {
-  const gyldige = rader.filter(x => x.mill != null);
-  if (!gyldige.length) return `<p class="empty">Ingen tall for valgt år.</p>`;
-  const W = 760, navnW = 170, rad = 26, top = 8;
-  const H = top + gyldige.length * rad + 8;
+function samStolpeSvg(grupper) {
+  const flere = grupper.length > 1;
+  const linjer = [];
+  for (const g of grupper) for (const x of g.rader) if (x.mill != null) linjer.push({ ...x, gruppeNavn: g.navn });
+  if (!linjer.length) return `<p class="empty">Ingen tall for valgt år.</p>`;
+  const W = 760, navnW = flere ? 260 : 170, rad = flere ? 24 : 26, top = 8;
+  const H = top + linjer.length * rad + 8;
   const halv = (W - navnW - 180) / 2, midX = navnW + 90 + halv;
-  const maks = Math.max(...gyldige.map(x => Math.abs(x.mill)), 0.01);
-  const deler = gyldige.map((x, i) => {
+  const maks = Math.max(...linjer.map(x => Math.abs(x.mill)), 0.01);
+  const deler = linjer.map((x, i) => {
     const y = top + i * rad, w = Math.max(2, Math.abs(x.mill) / maks * halv);
     const opp = x.mill >= 0, xb = opp ? midX : midX - w;
-    const valgt = x.ind === state.okSam.kat;
-    return `<g class="sam-stolpe${valgt ? " er-valgt" : ""}" data-sam-kat="${x.ind}">
-      <text x="0" y="${y + 17}" class="sam-lbl">${escapeHTML(x.navn)}</text>
+    const etikett = flere ? `${x.navn} · ${x.gruppeNavn}` : x.navn;
+    return `<g class="sam-stolpe" data-sam-kat="${x.ind}">
+      <text x="0" y="${y + 17}" class="sam-lbl">${escapeHTML(etikett)}</text>
       <rect x="${xb}" y="${y + 5}" width="${w}" height="16" rx="4" class="${opp ? "sam-opp" : "sam-ned"}"/>
       <text x="${opp ? midX + w + 6 : midX - w - 6}" y="${y + 17}" text-anchor="${opp ? "start" : "end"}" class="sam-verdi">${samMillTekst(x.mill)}</text>
     </g>`;
@@ -4142,23 +4171,34 @@ function samStolpeSvg(rader) {
 function okSamHtml(ar) {
   if (!OK_NASJONAL_INDEX) return okLasterHtml();
   const s = state.okSam;
-  const { r, folk, grupp, rader } = samRader(ar);
-  const gruppeNavn = SAM_GRUPPER.find(g => g.id === s.gruppe)?.navn ?? "";
+  const { r, folk, grupper } = samRader(ar);
+  const kater = samKater();
+  const valgteOmrader = KOST_KOLONNER.filter(k => kater.includes(k.ind));
+  const vist = grupper.map(g => ({ ...g, rader: g.rader.filter(x => kater.includes(x.ind)) }));
+  const gruppeTittel = grupper.map(g => g.navn.charAt(0).toLowerCase() + g.navn.slice(1)).join(" og ");
   const statNavn = SAM_STATISTIKK.find(x => x.id === s.stat)?.navn ?? "";
-  const gyldige = rader.filter(x => x.mill != null);
-  const opp = gyldige.length ? gyldige.reduce((a, b) => (b.mill > a.mill ? b : a)) : null;
-  const ned = gyldige.length ? gyldige.reduce((a, b) => (b.mill < a.mill ? b : a)) : null;
-  const katNavn = KOST_KOLONNER.find(k => k.ind === s.kat)?.kort ?? "";
+  const flere = grupper.length > 1;
+  const alle = vist.flatMap(g => g.rader.filter(x => x.mill != null).map(x => ({ ...x, navn: flere ? `${x.navn} · ${g.navn}` : x.navn })));
+  const opp = alle.length ? alle.reduce((a, b) => (b.mill > a.mill ? b : a)) : null;
+  const ned = alle.length ? alle.reduce((a, b) => (b.mill < a.mill ? b : a)) : null;
+  const antallKommuner = grupper.map(g => `${g.navn}: ${g.kommuner.length}`).join(" · ");
+  const grupperKpi = !flere
+    ? `<article class="sam-kpi"><span>Sammenligningsgruppe</span><strong>${grupper[0].kommuner.length} kommuner</strong><em>${escapeHTML(statNavn)}</em></article>`
+    : `<article class="sam-kpi"><span>Sammenligningsgrupper</span><strong>${grupper.length} grupper</strong><em>${escapeHTML(antallKommuner)}</em></article>`;
+  const hode = grupper.flatMap(g => [`<th class="num">${escapeHTML(g.navn)} kr/innb.</th>`, `<th class="num">Avvik kr/innb.</th>`, `<th class="num">Avvik mill. kr</th>`]).join("");
+  const omradeValg = KOST_KOLONNER.map(k => `<label class="sam-chk"><input type="checkbox" data-sam-kater="${k.ind}"${kater.includes(k.ind) ? " checked" : ""}> ${escapeHTML(k.kort)}</label>`).join("");
   return `<div class="sam">
     <header class="sam-hode">
       <div class="sam-hode-tekst">
         <p class="sam-kicker">Referansesammenligning · ${ar}</p>
-        <h2 class="sam-tittel">${escapeHTML(r.navn)} mot ${escapeHTML(gruppeNavn.charAt(0).toLowerCase() + gruppeNavn.slice(1))}</h2>
+        <h2 class="sam-tittel">${escapeHTML(r.navn)} mot ${escapeHTML(gruppeTittel)}</h2>
         <p class="sam-ingress">Avvik per tjenesteområde i kroner per innbygger og i millioner kroner. Positivt avvik betyr høyere utgift enn gruppen.</p>
       </div>
       <div class="sam-verktoy" role="group" aria-label="Valg for sammenligning">
         <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === s.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
-        <label title="${SAM_DEF[s.gruppe] ?? ""}">Sammenlign med <select data-sam="gruppe">${SAM_GRUPPER.map(g => `<option value="${g.id}" title="${SAM_DEF[g.id] ?? ""}"${g.id === s.gruppe ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
+        <fieldset class="sam-grupper"><legend>Sammenlign med</legend>
+          ${SAM_GRUPPER.map(g => `<label class="sam-chk" title="${SAM_DEF[g.id] ?? ""}"><input type="checkbox" data-sam-gruppe="${g.id}"${samValgteGrupper().includes(g.id) ? " checked" : ""}> ${escapeHTML(g.navn)}</label>`).join("")}
+        </fieldset>
         <label title="${SAM_DEF[s.stat] ?? ""}">Statistikk <select data-sam="stat">${SAM_STATISTIKK.map(g => `<option value="${g.id}" title="${SAM_DEF[g.id] ?? ""}"${g.id === s.stat ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
         <label>År <select data-sam-ar>${okValgHtml(okAarListe(true), ar)}</select></label>
       </div>
@@ -4166,27 +4206,27 @@ function okSamHtml(ar) {
     <div class="sam-kort">
       <article class="sam-kpi sam-kpi-opp"><span>Største avvik opp</span><strong>${opp ? samMillTekst(opp.mill) : "–"}</strong><em>${opp ? escapeHTML(opp.navn) : "Ingen tall"}</em></article>
       <article class="sam-kpi sam-kpi-ned"><span>Største avvik ned</span><strong>${ned ? samMillTekst(ned.mill) : "–"}</strong><em>${ned ? escapeHTML(ned.navn) : "Ingen tall"}</em></article>
-      <article class="sam-kpi"><span>Sammenligningsgruppe</span><strong>${grupp.length} kommuner</strong><em>${escapeHTML(statNavn)}</em></article>
+      ${grupperKpi}
       <article class="sam-kpi"><span>Folketall ${escapeHTML(r.navn)}</span><strong>${folk != null ? samTall(folk) : "–"}</strong><em>ved utgangen av 4. kvartal ${ar}</em></article>
     </div>
     <section class="sam-panel">
-      <div class="sam-panel-hode"><h3>Avvik per tjenesteområde</h3><span>millioner kroner</span></div>
-      ${samStolpeSvg(rader)}
+      <div class="sam-panel-hode"><h3>Avvik per tjenesteområde</h3><span>millioner kroner · klikk for å velge område</span></div>
+      ${samStolpeSvg(vist)}
       <div class="sam-tabell-wrap"><table class="sam-tabell">
-        <thead><tr><th>Tjenesteområde</th><th class="num">${escapeHTML(r.navn)} kr/innb.</th><th class="num">Gruppe kr/innb.</th><th class="num">Avvik kr/innb.</th><th class="num">Avvik mill. kr</th></tr></thead>
-        <tbody>${rader.map(x => `<tr class="${x.ind === s.kat ? "er-valgt" : ""}" data-sam-kat="${x.ind}" tabindex="0">
-          <td>${x.navn}</td><td class="num">${samTall(x.verdi)}</td><td class="num">${samTall(x.gruppe)}</td>
-          <td class="num">${samAvvik(x.avvik)}</td><td class="num">${samAvvik(x.mill, 1)}</td></tr>`).join("")}</tbody>
+        <thead><tr><th>Tjenesteområde</th><th class="num">${escapeHTML(r.navn)} kr/innb.</th>${hode}</tr></thead>
+        <tbody>${valgteOmrader.map(k => `<tr data-sam-kat="${k.ind}" tabindex="0">
+          <td>${escapeHTML(k.kort)}</td><td class="num">${samTall(grupper[0].rader.find(x => x.ind === k.ind)?.verdi)}</td>${grupper.map(g => { const x = g.rader.find(y => y.ind === k.ind); return `<td class="num">${samTall(x?.gruppe)}</td><td class="num">${samAvvik(x?.avvik)}</td><td class="num">${samAvvik(x?.mill, 1)}</td>`; }).join("")}</tr>`).join("")}</tbody>
       </table></div>
-      <p class="sam-fot">Kilde: SSB tabell 12362 (netto driftsutgifter) og 01222 (folketall). Gruppen teller ${grupp.length} kommuner og er ${escapeHTML(gruppeNavn.charAt(0).toLowerCase() + gruppeNavn.slice(1))}. Avvik i mill. kr = avvik per innbygger × ${escapeHTML(r.navn)}s folketall. Områdene summeres ikke.</p>
+      <p class="sam-fot">Kilde: SSB tabell 12362 (netto driftsutgifter) og 01222 (folketall). Grupper: ${escapeHTML(antallKommuner)} kommuner. Avvik i mill. kr = avvik per innbygger × folketall.</p>
     </section>
     <section class="sam-panel">
-      <div class="sam-panel-hode">
-        <h3>${escapeHTML(katNavn)}: utvikling</h3>
-        <label class="sam-velger">Område <select data-sam="kat">${KOST_KOLONNER.map(k => `<option value="${k.ind}"${k.ind === s.kat ? " selected" : ""}>${k.kort}</option>`).join("")}</select></label>
-      </div>
+      <div class="sam-panel-hode"><h3>Utvikling</h3><span>kr per innbygger</span></div>
+      <fieldset class="sam-grupper sam-omrader"><legend>Tjenesteområder</legend>
+        <div class="sam-omrade-rutenett">${omradeValg}</div>
+        <button type="button" class="ok-lenke" data-sam-kat-alle="1">Velg alle</button>
+      </fieldset>
       <div data-sam-linje></div>
-      <p class="sam-fot">Kr per innbygger. Sammenligningen bruker ${escapeHTML(statNavn.toLowerCase())} av gruppen for hvert år.</p>
+      <p class="sam-fot">${samKater().length > 4 ? "Viser de fire første av de valgte områdene." : "Viser de valgte områdene."} Heltrukne linjer er ${escapeHTML(r.navn)}, stiplede er ${escapeHTML(samGruppeNavn(samValgteGrupper()[0]).toLowerCase())}.</p>
     </section>
   </div>`;
 }
@@ -4287,8 +4327,8 @@ function renderOkonomi(host) {
   }
   const samLinje = host.querySelector("[data-sam-linje]");
   if (samLinje && OK_NASJONAL_INDEX) {
-    const kat = state.okSam.kat;
-    lineChart(samLinje, { ind: kat, series: samSerier(), ys: okYears(), norm: "abs", valueOf: (k, y) => samLinjeVerdi(k, y, kat) });
+    const ind = samKater()[0];
+    lineChart(samLinje, { ind, series: samUtviklingSerier(), ys: okYears(), norm: "abs", valueOf: (k, y) => samLinjeVerdi(k, y) });
   }
   state.okFokus = false;
 }
@@ -4371,7 +4411,13 @@ document.addEventListener("click", ev => {
   const velger = document.querySelector("[data-ok-velger]");
   if (state.okApen && velger && !velger.contains(ev.target)) { state.okApen = false; render(); return; }
   const samKat = ev.target.closest("[data-sam-kat]");
-  if (samKat) { state.okSam = { ...state.okSam, kat: samKat.dataset.samKat }; okLagre(); render(); return; }
+  if (ev.target.closest("[data-sam-kat-alle]")) { state.okSam = { ...state.okSam, kater: null }; okLagre(); render(); return; }
+  if (samKat) {
+    const cur = new Set(samKater()), ind = samKat.dataset.samKat;
+    cur.has(ind) ? cur.delete(ind) : cur.add(ind);
+    if (cur.size) { state.okSam = { ...state.okSam, kater: KOST_KOLONNER.map(k => k.ind).filter(i => cur.has(i)) }; okLagre(); render(); }
+    return;
+  }
   const eksport = ev.target.closest("[data-ok-png],[data-ok-csv]");
   if (eksport) {
     if (eksport.hasAttribute("data-ok-csv")) okEksporterCsv(eksport.dataset.okInd);
@@ -4409,7 +4455,25 @@ document.addEventListener("change", ev => {
     okLagre(); render();
   }
   else if (s.matches?.("[data-ok-stat]")) { state.okStat = s.dataset.okStat; OK_STORRELSE_CACHE.clear(); okLagre(); render(); }
-  else if (s.matches?.("[data-sam]")) { state.okSam = { ...state.okSam, [s.dataset.sam]: s.value }; okLagre(); render(); }
+  else if (s.matches?.("[data-sam-gruppe]")) {
+    const valgt = new Set(samValgteGrupper());
+    if (s.checked) valgt.add(s.dataset.samGruppe); else valgt.delete(s.dataset.samGruppe);
+    if (!valgt.size) { s.checked = true; return; }
+    state.okSam = { ...state.okSam, grupper: SAM_GRUPPER.map(g => g.id).filter(id => valgt.has(id)) };
+    okLagre(); render();
+  }
+  else if (s.matches?.("[data-sam-kater]")) {
+    const valgt = new Set(samKater());
+    if (s.checked) valgt.add(s.dataset.samKater); else valgt.delete(s.dataset.samKater);
+    if (!valgt.size) { s.checked = true; return; }
+    state.okSam = { ...state.okSam, kater: KOST_KOLONNER.map(k => k.ind).filter(i => valgt.has(i)) };
+    okLagre(); render();
+  }
+  else if (s.matches?.("[data-sam]")) {
+    const k = s.dataset.sam;
+    state.okSam = k === "gruppe" ? { ...state.okSam, grupper: [s.value] } : { ...state.okSam, [k]: s.value };
+    okLagre(); render();
+  }
   else if (s.matches?.("[data-sam-ar]")) { state.okAr = Number(s.value); okLagre(); render(); }
 });
 
