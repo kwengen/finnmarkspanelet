@@ -137,7 +137,10 @@ export async function hentKildeNasjonalKost(): Promise<KildePayload> {
   const innholdKode = dimInnhold.values.find((v, i) => /per innbygger/i.test(dimInnhold.valueTexts?.[i] ?? v))
   if (!artKode || !innholdKode) throw new SsbFeil(`Tabell ${TABELL_KOST} mangler art eller måleenhet for kr per innbygger.`)
 
-  const aktive = TJENESTEOMRAADER.filter((t) => dimFunksjon.values.includes(t.funksjon))
+  // Kraft (321) ligger under næringsforvaltning (FGK4). Vi henter den egen, slik at tabellen
+  // «uten kraftfunksjon» kan beregnes for alle kommuner.
+  const EKSTRA = [{ funksjon: '321', nokkel: 'kost_kraft321' }]
+  const aktive = [...TJENESTEOMRAADER, ...EKSTRA].filter((t) => dimFunksjon.values.includes(t.funksjon))
   const ar = dimTid.values.map(Number).filter((y) => y >= ARSMIN && Number.isFinite(y))
   const perAr = await kommunekoderPerAr(ar)
   const koder = [...new Set([...perAr.values()].flatMap((s) => [...s]))].filter((c) => dimRegion.values.includes(c))
@@ -161,5 +164,15 @@ export async function hentKildeNasjonalKost(): Promise<KildePayload> {
       rader.push([rad[dimRegion.code], y, tjeneste.nokkel, rad.verdi])
     }
   }
-  return { kilde: `kostra:${TABELL_KOST}`, kommunetall: rader, advarsler: [] }
+  // Kommunenavn for alle kommuner i siste år, til tabeller som lister kommuner (f.eks. næringsforvaltning).
+  const sisteAr = ar.at(-1)
+  const navnSvar = sisteAr
+    ? ((await hentJson(`${KLASS_BASE}/classifications/131/codesAt?date=${sisteAr}-01-01`)) as {
+        codes?: Array<{ code: string; name: string }>
+      })
+    : { codes: [] }
+  const kommunenavn: Array<[string, string]> = (navnSvar.codes ?? [])
+    .filter((c) => erKommunekode(c.code))
+    .map((c) => [c.code, c.name])
+  return { kilde: `kostra:${TABELL_KOST} · klass:131`, kommunetall: rader, kommunenavn, advarsler: [] }
 }

@@ -42,6 +42,7 @@ export interface KildePayload {
   kodebruk?: Record<string, Record<number, string[]>>
   referanse?: Referanserad[]
   kommunetall?: Kommuneverdi[]
+  kommunenavn?: Array<[string, string]>
   advarsler: string[]
 }
 
@@ -115,6 +116,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
   const mandater: Mandatrad[] = []
   const referanse: Referanserad[] = []
   const kommunetall: Kommuneverdi[] = []
+  const kommunenavn: Array<[string, string]> = []
   const advarsler: string[] = []
   const aldersbaand = new Set<string>()
   const kodebruk: Record<string, Record<number, string[]>> = {}
@@ -130,6 +132,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
     if (p.mandater) mandater.push(...p.mandater)
     if (p.referanse) referanse.push(...p.referanse)
     if (p.kommunetall) kommunetall.push(...p.kommunetall)
+    if (p.kommunenavn) kommunenavn.push(...p.kommunenavn)
     if (p.advarsler) advarsler.push(...p.advarsler)
     if (p.aldersbaand) p.aldersbaand.forEach((b) => aldersbaand.add(b))
     if (p.kodebruk) {
@@ -159,6 +162,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
     ...(mandater.length ? { mandater } : {}),
     ...(referanse.length ? { referanse } : {}),
     ...(kommunetall.length ? { kommunetall } : {}),
+    ...(kommunenavn.length ? { kommunenavn } : {}),
     kodebruk,
     advarsler,
   }
