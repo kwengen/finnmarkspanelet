@@ -3788,7 +3788,7 @@ const OK_SIDER = [
   { id: "sammenlign", navn: "Sammenlign" },
   { id: "naering", navn: "Næring og kraft" },
 ];
-Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse", okStorrelser: [], okStat: "gjsnitt", okNasjonal: undefined, okSam: { kommune: "vadso", grupper: ["samme"], stat: "gjsnitt", kater: null } });
+Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse", okKostSum: false, okStorrelser: [], okStat: "gjsnitt", okNasjonal: undefined, okSam: { kommune: "vadso", grupper: ["samme"], stat: "gjsnitt", kater: null } });
 
 /* Størrelsesgrupper etter folketall ved utgangen av 4. kvartal. */
 const OK_STORRELSER = [
@@ -3809,6 +3809,7 @@ function okLesValg() {
     if (Array.isArray(v.kommuner)) state.okKommuner = v.kommuner.filter(k => k === TOTAL_KEY || REGION_BY_KEY[k]);
     if (OK_SIDER.some(o => o.id === v.side)) state.okSide = v.side;
     if (v.kostInd && IND[v.kostInd]) state.okKostInd = v.kostInd;
+    if (typeof v.kostSum === "boolean") state.okKostSum = v.kostSum;
     if (Array.isArray(v.storrelser)) state.okStorrelser = v.storrelser.filter(id => OK_STORRELSER.some(g => g.id === id));
     if (v.stat === "gjsnitt" || v.stat === "median") state.okStat = v.stat;
     if (v.sam && typeof v.sam === "object") {
@@ -3820,7 +3821,7 @@ function okLesValg() {
 }
 function okLagre() {
   try {
-    localStorage.setItem(OK_LAGRING, JSON.stringify({ kommuner: state.okKommuner, side: state.okSide, kostInd: state.okKostInd, storrelser: state.okStorrelser, stat: state.okStat, sam: state.okSam }));
+    localStorage.setItem(OK_LAGRING, JSON.stringify({ kommuner: state.okKommuner, side: state.okSide, kostInd: state.okKostInd, kostSum: !!state.okKostSum, storrelser: state.okStorrelser, stat: state.okStat, sam: state.okSam }));
   } catch { /* lagring ikke tilgjengelig: valget gjelder til siden lastes på nytt */ }
 }
 okLesValg();
@@ -3898,8 +3899,18 @@ function okStorrelseVerdi(id, ar, ind) {
 }
 
 /** Verdi for en serie: enten en kommune eller en størrelsesgruppe (nøkkel «st:id»). */
+/* Summert kostnad: kroner per innbygger ganget med folketall, i tusen kroner. */
+function okSumVerdi(k, ar, ind) {
+  if (k === TOTAL_KEY) {
+    const deler = REGIONS.map(r => okSumVerdi(r.key, ar, ind)).filter(v => v != null);
+    return deler.length ? deler.reduce((a, b) => a + b, 0) : null;
+  }
+  const v = value(k, ar, ind, "abs"), p = popOf(k, ar);
+  return v != null && p ? Math.round(v * p / 1000) : null;
+}
 function okVerdi(k, ar, ind) {
   if (typeof k === "string" && k.startsWith("st:")) return okStorrelseVerdi(k.slice(3), ar, ind);
+  if (state.okKostSum && ind.startsWith("kost_")) return okSumVerdi(k, ar, ind);
   return value(k, ar, ind, "abs");
 }
 
@@ -4019,7 +4030,7 @@ function okGrafHtml(ind, tittel, tekst) {
        <details class="tableview" open><summary>Tabell</summary>${tableHTML(ind, series, ys, "abs", (k, y) => okVerdi(k, y, ind))}</details>`
     : `<div class="empty">Velg minst én kommune for å se tallene.</div>`;
   return `<section class="card">
-    <div class="card-head"><h2>${tittel}</h2><span class="unit">${IND[ind].enhet}</span></div>
+    <div class="card-head"><h2>${tittel}</h2><span class="unit">${state.okKostSum && ind.startsWith("kost_") ? "tusen kr, summert" : IND[ind].enhet}</span></div>
     <p class="desc">${tekst}</p>
     <div class="ok-periode">
       <label>Fra <select data-ok-fra>${okValgHtml(okAarListe(true), fra)}</select></label>
@@ -4305,7 +4316,8 @@ function renderOkonomi(host) {
   else if (side === "naering") innhold = okNaeringHtml(ar);
   else if (side === "kostnad") {
     const kostVelger = `<label class="ok-kostvelger">Område <select data-ok-kost aria-label="Område">${KOST_KOLONNER.map(k => `<option value="${k.ind}"${k.ind === state.okKostInd ? " selected" : ""}>${k.kort}</option>`).join("")}</select></label>`;
-    innhold = kostVelger + okGrafHtml(state.okKostInd, IND[state.okKostInd].navn, "Netto driftsutgifter per innbygger i kroner, etter SSBs funksjonsgrupper. Gruppene summeres ikke til en total. Negative tall betyr at inntektene på området er større enn utgiftene.");
+    const kostSum = `<label class="ok-kostvelger">Visning <select data-ok-kostsum aria-label="Visning"><option value="kr"${!state.okKostSum ? " selected" : ""}>Kr per innbygger</option><option value="sum"${state.okKostSum ? " selected" : ""}>Summert (tusen kr)</option></select></label>`;
+    innhold = kostVelger + kostSum + okGrafHtml(state.okKostInd, IND[state.okKostInd].navn, "Netto driftsutgifter per innbygger i kroner, etter SSBs funksjonsgrupper. Gruppene summeres ikke til en total. Negative tall betyr at inntektene på området er større enn utgiftene.");
     graf = state.okKostInd;
   } else {
     const o = OK_OMRADER.find(x => x.id === side);
@@ -4347,7 +4359,7 @@ function okEksporterCsv(ind) {
   const celle = c => `"${String(c).replace(/"/g, '""')}"`;
   const tall = v => (v == null || !Number.isFinite(v)) ? "" : String(Math.round(v * 100) / 100).replace(".", ",");
   const linjer = [
-    [IND[ind].navn, IND[ind].enhet].map(celle).join(";"),
+    [IND[ind].navn, state.okKostSum && ind.startsWith("kost_") ? "tusen kr, summert" : IND[ind].enhet].map(celle).join(";"),
     ["Region", ...ys].map(celle).join(";"),
     ...series.map(x => [x.navn, ...ys.map(y => tall(okVerdi(x.key, y, ind)))].map(celle).join(";")),
   ];
@@ -4448,6 +4460,7 @@ document.addEventListener("change", ev => {
   } else if (s.matches?.("[data-ok-ar]")) { state.okAr = +s.value; render(); }
   else if (s.matches?.("[data-ok-fra]")) { state.okFra = +s.value; if (state.okFra > okTilAar()) state.okTil = state.okFra; render(); }
   else if (s.matches?.("[data-ok-til]")) { state.okTil = +s.value; if (state.okTil < state.okFra) state.okFra = state.okTil; render(); }
+  else if (s.matches?.("[data-ok-kostsum]")) { state.okKostSum = s.value === "sum"; okLagre(); render(); }
   else if (s.matches?.("[data-ok-kost]")) { state.okKostInd = s.value; okLagre(); render(); }
   else if (s.matches?.("[data-ok-storrelse]")) {
     const id = s.dataset.okStorrelse;
