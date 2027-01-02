@@ -38,7 +38,8 @@ export async function GET(request: NextRequest) {
           (rad?.payload?.befolkning?.length ?? 0) +
           (rad?.payload?.sammenligninger?.length ?? 0) +
           (rad?.payload?.resultater?.length ?? 0) +
-          (rad?.payload?.mandater?.length ?? 0),
+          (rad?.payload?.mandater?.length ?? 0) +
+          (rad?.payload?.referanse?.length ?? 0),
         feil: rad?.sisteFeil ?? null,
         feilSiden: rad?.feilSiden ?? null,
         antallFeil: rad?.antallFeil ?? 0,
