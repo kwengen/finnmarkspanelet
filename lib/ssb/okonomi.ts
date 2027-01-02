@@ -47,16 +47,16 @@ const TABELL_DISPOSISJONSFOND = '12143'
 const TABELL_NOKKELTALL = '12137'
 const FRA = 2015
 
-const INDIKATORER: Array<{ nokkel: string; match: (tekst: string) => boolean; beskrivelse: string }> = [
+export const INDIKATORER: Array<{ nokkel: string; match: (tekst: string) => boolean; beskrivelse: string }> = [
   { nokkel: 'driftsresultat', match: (t) => /netto\s*drifts?resultat/i.test(t), beskrivelse: 'netto driftsresultat' },
   { nokkel: 'frieinntekter', match: (t) => /frie\s*inntekter/i.test(t), beskrivelse: 'frie inntekter per innbygger' },
 ]
 
-const INDIKATORER_DISPOSISJONSFOND: Array<{ nokkel: string; match: (tekst: string) => boolean; beskrivelse: string }> = [
+export const INDIKATORER_DISPOSISJONSFOND: Array<{ nokkel: string; match: (tekst: string) => boolean; beskrivelse: string }> = [
   { nokkel: 'disposisjonsfond', match: (t) => /disposisjonsfond/i.test(t), beskrivelse: 'disposisjonsfond i prosent av brutto driftsinntekter' },
 ]
 
-const INDIKATORER_NOKKELTALL: Array<{ nokkel: string; match: (tekst: string) => boolean; beskrivelse: string }> = [
+export const INDIKATORER_NOKKELTALL: Array<{ nokkel: string; match: (tekst: string) => boolean; beskrivelse: string }> = [
   { nokkel: 'lanegjeld', match: (t) => /l[åa]negjeld/i.test(t), beskrivelse: 'netto lånegjeld per innbygger' },
 ]
 
@@ -79,7 +79,7 @@ interface AlternativIndikatorDim {
  * seg å plassere selve indikatoren i to forskjellige dimensjoner (se
  * kommentaren øverst i fila).
  */
-async function hentKostraIndikatorer(
+export async function hentKostraIndikatorer(
   tabell: string,
   indikatorer: Array<{ nokkel: string; match: (tekst: string) => boolean; beskrivelse: string }>,
   ar: string[],

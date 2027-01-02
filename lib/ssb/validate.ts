@@ -76,6 +76,40 @@ const REFERANSE_MAALINGER = new Set(['vadso', 'gjsnitt', 'median', 'trim', 'n'])
 /** Mandater fordeles på fylkesnivå — kommunestyrevalg har ingen mandatrader. */
 const MANDAT_VALGTYPER = new Set(['storting', 'fylkesting'])
 
+/**
+ * Nasjonale kommunetall (alle kommuner). Har ingen Finnmark-regioner, så de
+ * generelle reglene under gjelder ikke. Her sjekkes i stedet at det finnes
+ * 300–450 kommuner med folketall hvert år, og at Vadsø har rimelig folketall.
+ */
+function validerNasjonal(ny: Datasett): Validering {
+  const feil: string[] = []
+  const advarsler: string[] = []
+  if (ny.kontrakt !== KONTRAKT_VERSJON) feil.push(`Kontraktversjon ${ny.kontrakt}, forventet ${KONTRAKT_VERSJON}.`)
+  const rader = ny.kommunetall ?? []
+  if (!rader.length) feil.push('Nasjonale kommunetall mangler.')
+  for (const [i, rad] of rader.entries()) {
+    if (!Array.isArray(rad) || rad.length !== 4) { feil.push(`Nasjonalrad ${i} har feil form.`); break }
+    const [kode, ar, indikator, verdi] = rad
+    if (typeof kode !== 'string' || !/^\d{4}$/.test(kode) || !erHeltall(ar) || typeof indikator !== 'string' || !erHeltall(verdi)) {
+      feil.push(`Nasjonalrad ${i} (${kode} ${ar} ${indikator}) har ugyldige verdier.`); break
+    }
+  }
+  const kommunerPerAr = new Map<number, number>()
+  for (const [, ar, indikator] of rader) {
+    if (indikator === 'folk') kommunerPerAr.set(ar, (kommunerPerAr.get(ar) ?? 0) + 1)
+  }
+  for (const [ar, antall] of kommunerPerAr) {
+    // 429 kommuner før sammenslåingene 2020; 357–358 etter. 300–450 fanger avvik uten å låse fast antallet.
+    if (antall < 300 || antall > 450) feil.push(`Folketall ${ar}: ${antall} kommuner, utenfor 300–450.`)
+  }
+  for (const [kode, ar, indikator, verdi] of rader) {
+    if (kode === '5607' && indikator === 'folk' && (verdi < 4_000 || verdi > 8_000)) {
+      feil.push(`Vadsøs folketall ${ar} er ${verdi}, utenfor 4 000–8 000.`)
+    }
+  }
+  return { ok: feil.length === 0, feil, advarsler }
+}
+
 export interface Validering {
   ok: boolean
   feil: string[]
@@ -90,6 +124,7 @@ const erAndelsindikator = (ind: string) => ind.startsWith('andel')
  * @param forrige siste kjente gyldige datasett, hvis vi har et
  */
 export function valider(ny: Datasett, forrige?: Datasett | null): Validering {
+  if (ny.tema === 'nasjonal') return validerNasjonal(ny)
   const feil: string[] = []
   const advarsler: string[] = []
   const meld = (b: boolean, m: string) => { if (!b) feil.push(m) }

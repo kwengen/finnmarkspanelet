@@ -3681,7 +3681,19 @@ const OK_SIDER = [
   { id: "kostnad", navn: "Kostnad per innbygger" },
   { id: "referanse", navn: "Vadsø mot referansegruppe" },
 ];
-Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse" });
+Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse", okStorrelser: [], okStat: "gjsnitt", okNasjonal: undefined });
+
+/* Størrelsesgrupper etter folketall ved utgangen av 4. kvartal. */
+const OK_STORRELSER = [
+  { id: "1-4999", navn: "1–4 999 innb.", min: 1, maks: 4999, farge: "#7a5c00" },
+  { id: "5000-9999", navn: "5 000–9 999 innb.", min: 5000, maks: 9999, farge: "#2e6f5e" },
+  { id: "10000-19999", navn: "10 000–19 999 innb.", min: 10000, maks: 19999, farge: "#5b4a9a" },
+  { id: "20000-49999", navn: "20 000–49 999 innb.", min: 20000, maks: 49999, farge: "#8a4b1c" },
+  { id: "50000+", navn: "50 000 innb. og over", min: 50000, maks: Infinity, farge: "#3b6ea5" },
+];
+/* Nasjonale tall etter last: «kode|år|indikator» → verdi, og kommunekodene per år. */
+let OK_NASJONAL_INDEX = null, OK_KODER_PER_AR = null;
+const OK_STORRELSE_CACHE = new Map();
 
 function okLesValg() {
   try {
@@ -3690,11 +3702,13 @@ function okLesValg() {
     if (Array.isArray(v.kommuner)) state.okKommuner = v.kommuner.filter(k => k === TOTAL_KEY || REGION_BY_KEY[k]);
     if (OK_SIDER.some(o => o.id === v.side)) state.okSide = v.side;
     if (v.kostInd && IND[v.kostInd]) state.okKostInd = v.kostInd;
+    if (Array.isArray(v.storrelser)) state.okStorrelser = v.storrelser.filter(id => OK_STORRELSER.some(g => g.id === id));
+    if (v.stat === "gjsnitt" || v.stat === "median") state.okStat = v.stat;
   } catch { /* privat modus eller ugyldig lagring: bruk standardvalget */ }
 }
 function okLagre() {
   try {
-    localStorage.setItem(OK_LAGRING, JSON.stringify({ kommuner: state.okKommuner, side: state.okSide, kostInd: state.okKostInd }));
+    localStorage.setItem(OK_LAGRING, JSON.stringify({ kommuner: state.okKommuner, side: state.okSide, kostInd: state.okKostInd, storrelser: state.okStorrelser, stat: state.okStat }));
   } catch { /* lagring ikke tilgjengelig: valget gjelder til siden lastes på nytt */ }
 }
 okLesValg();
@@ -3717,8 +3731,72 @@ function okYears() {
   const fra = Math.min(state.okFra, okTilAar()), til = okTilAar();
   return Array.from({ length: til - fra + 1 }, (_, i) => fra + i);
 }
+/* Nasjonale tall hentes først når kommuneøkonomi åpnes, ikke ved hvert besøk. */
+async function okHentNasjonal() {
+  if (state.okNasjonal !== undefined) return;
+  state.okNasjonal = "laster";
+  try {
+    const res = await fetchWithTimeout("/api/ssb/nasjonal", { cache: "no-store" }, 60000);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const svar = await res.json();
+    const rader = svar?.datasett?.kommunetall;
+    if (!rader?.length) throw new Error("ingen tall");
+    const index = new Map();
+    const koderPerAr = new Map();
+    for (const [kode, ar, ind, verdi] of rader) {
+      index.set(`${kode}|${ar}|${ind}`, verdi);
+      if (ind === "folk") {
+        if (!koderPerAr.has(ar)) koderPerAr.set(ar, []);
+        koderPerAr.get(ar).push(kode);
+      }
+    }
+    OK_NASJONAL_INDEX = index;
+    OK_KODER_PER_AR = koderPerAr;
+    state.okNasjonal = "klar";
+  } catch (e) {
+    state.okNasjonal = "feil";
+    state.okNasjonalFeil = e instanceof Error ? e.message : String(e);
+  }
+  render();
+}
+
+/** Statistikk for én størrelsesgruppe: gjennomsnitt eller median av kommunene i gruppen. */
+function okStorrelseVerdi(id, ar, ind) {
+  const gruppe = OK_STORRELSER.find(g => g.id === id);
+  if (!gruppe || !OK_NASJONAL_INDEX) return null;
+  const nokkel = `${id}|${ar}|${ind}|${state.okStat}`;
+  if (OK_STORRELSE_CACHE.has(nokkel)) return OK_STORRELSE_CACHE.get(nokkel);
+  const verdier = (OK_KODER_PER_AR.get(ar) ?? [])
+    .filter(k => { const f = OK_NASJONAL_INDEX.get(`${k}|${ar}|folk`); return f != null && f >= gruppe.min && f <= gruppe.maks; })
+    .map(k => OK_NASJONAL_INDEX.get(`${k}|${ar}|${ind}`))
+    .filter(v => v != null)
+    .sort((a, b) => a - b);
+  let ut = null;
+  if (verdier.length) {
+    if (state.okStat === "median") {
+      const m = verdier.length >> 1;
+      ut = verdier.length % 2 ? verdier[m] : (verdier[m - 1] + verdier[m]) / 2;
+    } else {
+      ut = verdier.reduce((a, b) => a + b, 0) / verdier.length;
+    }
+  }
+  OK_STORRELSE_CACHE.set(nokkel, ut);
+  return ut;
+}
+
+/** Verdi for en serie: enten en kommune eller en størrelsesgruppe (nøkkel «st:id»). */
+function okVerdi(k, ar, ind) {
+  if (typeof k === "string" && k.startsWith("st:")) return okStorrelseVerdi(k.slice(3), ar, ind);
+  return value(k, ar, ind, "abs");
+}
+
 function okSerier() {
-  return state.okKommuner.map(k => ({ key: k, navn: nameOf(k), farge: colorOf(k), total: k === TOTAL_KEY }));
+  const kommuner = state.okKommuner.map(k => ({ key: k, navn: nameOf(k), farge: colorOf(k), total: k === TOTAL_KEY }));
+  const grupper = OK_NASJONAL_INDEX
+    ? OK_STORRELSER.filter(g => state.okStorrelser.includes(g.id))
+        .map(g => ({ key: `st:${g.id}`, navn: `${g.navn} (${state.okStat === "median" ? "median" : "gj.snitt"})`, farge: g.farge, total: false, comparison: true }))
+    : [];
+  return [...kommuner, ...grupper];
 }
 const okAlleKommuner = () => [TOTAL_KEY, ...REGIONS.map(r => r.key)];
 function okValgHtml(verdier, valgt) {
@@ -3732,7 +3810,7 @@ const okAarListe = (asc) => {
 
 function okVelgerHtml() {
   const valgte = state.okKommuner;
-  const vis = valgte.length ? valgte.map(nameOf).join(", ") : "Ingen valgt";
+  const vis = [valgte.length ? valgte.map(nameOf).join(", ") : "Ingen kommune", ...state.okStorrelser.map(id => OK_STORRELSER.find(g => g.id === id)?.navn)].filter(Boolean).join(" · ");
   const sok = state.okSok.trim().toLowerCase();
   const alle = [TOTAL_KEY, ...REGIONS.map(r => r.key)];
   const treff = alle.filter(k => !sok || nameOf(k).toLowerCase().includes(sok));
@@ -3746,7 +3824,17 @@ function okVelgerHtml() {
       <input type="search" class="ok-velger-sok" data-ok-sok placeholder="Søk etter kommune" aria-label="Søk etter kommune" value="${escapeHTML(state.okSok)}">
       <div class="ok-velger-handling"><button type="button" data-ok-alle>Velg alle</button><button type="button" data-ok-ingen>Fjern alle</button></div>
       <div class="ok-velger-liste">${liste || '<p class="empty">Ingen treff.</p>'}</div>
-      <p class="cap-note">${valgte.length} valgt. Valget lagres på denne enheten.</p>
+      <div class="ok-storrelse">
+        <strong class="ok-seksjon">Sammenlign med kommunestørrelse</strong>
+        ${state.okNasjonal === "feil" ? `<p class="cap-note">Kunne ikke hente nasjonale tall (${escapeHTML(state.okNasjonalFeil || "")}). Prøv igjen senere.</p>`
+          : state.okNasjonal !== "klar" ? `<p class="cap-note">Henter tall for alle kommuner …</p>`
+          : OK_STORRELSER.map(g => `<label class="ok-rad"><input type="checkbox" data-ok-storrelse="${g.id}"${state.okStorrelser.includes(g.id) ? " checked" : ""}> <span>${g.navn}</span></label>`).join("")}
+        <div class="ok-velger-handling" style="margin-top:4px">
+          <label><input type="radio" name="okstat" data-ok-stat="gjsnitt"${state.okStat === "gjsnitt" ? " checked" : ""}> Gjennomsnitt</label>
+          <label><input type="radio" name="okstat" data-ok-stat="median"${state.okStat === "median" ? " checked" : ""}> Median</label>
+        </div>
+      </div>
+      <p class="cap-note">${valgte.length} kommune(r) valgt. Valget lagres på denne enheten.</p>
     </div>` : ""}
   </div>`;
 }
@@ -3763,7 +3851,7 @@ function okStartHtml(ar) {
   const kort = OK_OMRADER.map(o => `
     <section class="card ok-kort">
       <div class="card-head"><h2>${o.navn}</h2><span class="unit">${IND[o.ind].enhet} · ${ar}</span></div>
-      <ul class="ok-tall-liste">${state.okKommuner.map(k => `<li><span class="ok-prikk" style="background:${colorOf(k)}"></span><span>${escapeHTML(nameOf(k))}</span><strong>${fmt(value(k, ar, o.ind, "abs"), o.ind, "abs")}</strong></li>`).join("")}</ul>
+      <ul class="ok-tall-liste">${state.okKommuner.map(k => `<li><span class="ok-prikk" style="background:${colorOf(k)}"></span><span>${escapeHTML(nameOf(k))}</span><strong>${fmt(okVerdi(k, ar, o.ind), o.ind, "abs")}</strong></li>`).join("")}${okSerier().filter(x => x.comparison).map(x => `<li><span class="ok-prikk" style="background:${x.farge}"></span><span>${escapeHTML(x.navn)}</span><strong>${fmt(okVerdi(x.key, ar, o.ind), o.ind, "abs")}</strong></li>`).join("")}</ul>
       <button type="button" class="ok-lenke" data-ok-side="${o.id}">Se utvikling og tabell →</button>
     </section>`).join("");
 
@@ -3801,7 +3889,7 @@ function okGrafHtml(ind, tittel, tekst) {
   const fra = Math.min(state.okFra, okTilAar()), til = okTilAar();
   const ytrede = series.length
     ? `<div data-ok-graf></div>
-       <details class="tableview" open><summary>Tabell</summary>${tableHTML(ind, series, ys, "abs")}</details>`
+       <details class="tableview" open><summary>Tabell</summary>${tableHTML(ind, series, ys, "abs", (k, y) => okVerdi(k, y, ind))}</details>`
     : `<div class="empty">Velg minst én kommune for å se tallene.</div>`;
   return `<section class="card">
     <div class="card-head"><h2>${tittel}</h2><span class="unit">${IND[ind].enhet}</span></div>
@@ -3820,6 +3908,7 @@ function okGrafHtml(ind, tittel, tekst) {
 }
 
 function renderOkonomi(host) {
+  if (state.okNasjonal === undefined) okHentNasjonal();
   const ar = okAr();
   const side = state.okSide;
   let innhold = "", graf = null;
@@ -3841,7 +3930,7 @@ function renderOkonomi(host) {
   </div>`;
   if (graf && state.okKommuner.length) {
     const el = host.querySelector("[data-ok-graf]");
-    if (el) lineChart(el, { ind: graf, series: okSerier(), ys: okYears(), norm: "abs", valueOf: undefined });  /* eksplisitt: ellers gir objektets arvede valueOf feil */
+    if (el) lineChart(el, { ind: graf, series: okSerier(), ys: okYears(), norm: "abs", valueOf: (k, y) => okVerdi(k, y, graf) });
   }
   if (state.okApen) {
     const sok = host.querySelector("[data-ok-sok]");
@@ -3878,6 +3967,12 @@ document.addEventListener("change", ev => {
   else if (s.matches?.("[data-ok-fra]")) { state.okFra = +s.value; if (state.okFra > okTilAar()) state.okTil = state.okFra; render(); }
   else if (s.matches?.("[data-ok-til]")) { state.okTil = +s.value; if (state.okTil < state.okFra) state.okFra = state.okTil; render(); }
   else if (s.matches?.("[data-ok-kost]")) { state.okKostInd = s.value; okLagre(); render(); }
+  else if (s.matches?.("[data-ok-storrelse]")) {
+    const id = s.dataset.okStorrelse;
+    state.okStorrelser = s.checked ? [...state.okStorrelser.filter(x => x !== id), id] : state.okStorrelser.filter(x => x !== id);
+    okLagre(); render();
+  }
+  else if (s.matches?.("[data-ok-stat]")) { state.okStat = s.dataset.okStat; OK_STORRELSE_CACHE.clear(); okLagre(); render(); }
 });
 
 tabsEl.innerHTML = TABS_SYNLIG.map(t =>
