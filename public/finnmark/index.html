@@ -1758,7 +1758,8 @@ function lineChart(container, { ind, series, ys, norm, valueOf, markerShape }) {
       for (const p of s.pts) drawMarker(svg, shape, X(p.y), Y(p.v), farge);
     }
     const last = s.pts[s.pts.length - 1];
-    endLabels.push({ x: X(last.y) + 8, y: Y(last.v), navn: s.navn, farge });
+    // Summert aldersgruppe-linje forklares av tabellen og tittelen, ikke av en lapp ved linjeenden.
+    if (s.key !== "ageSum") endLabels.push({ x: X(last.y) + 8, y: Y(last.v), navn: s.navn, farge });
   }
 
   /* Direkte etiketter er påkrevd (tre av lysmodusfargene ligger under 3:1),
