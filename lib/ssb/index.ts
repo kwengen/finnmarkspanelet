@@ -15,6 +15,8 @@
  *   oppdaterDatasett()      — tvinger ALLE kilder i ett tema til å hentes på
  *                             nytt, uansett status. Brukt av /api/ssb/refresh
  *                             (manuelt, superadministrator-sesjon).
+ *                             For nasjonal hentes bare inneværende og forrige
+ *                             år, pluss år som mangler i lageret (se nasjonal.ts).
  *   tvingKilde()            — tvinger ÉN kilde til å hentes på nytt.
  *
  * Kildene hentes og lagres uavhengig av hverandre (se lib/ssb/kilder.ts).
@@ -41,11 +43,30 @@ import {
   noterKildeFeil,
   sikreKilderRader,
 } from './store'
-import type { Datasett, Datasvar, Tema } from './types'
+import { UNDERFUNKSJON_PREFIKS } from './nasjonal'
+import { UNDERFUNKSJONER } from './underfunksjoner'
+import type { Datasett, Datasvar, Kommuneverdi, Tema } from './types'
 import { valider } from './validate'
 
 export const TEMAER = [...new Set(KILDE_REGISTRY.map((k) => k.tema))] as Tema[]
 export const erTema = (v: string): v is Tema => (TEMAER as string[]).includes(v)
+
+export const erUnderfunksjonKode = (kode: string): boolean => UNDERFUNKSJONER.some((u) => u.funksjon === kode)
+
+/**
+ * Leser kostnad per innbygger for de valgte underfunksjonene, og ingen andre.
+ * Rører ikke nettverket. `mangler` er koder som aldri er hentet.
+ */
+export async function lesUnderfunksjoner(koder: string[]): Promise<{ kommunetall: Kommuneverdi[]; mangler: string[] }> {
+  const kommunetall: Kommuneverdi[] = []
+  const mangler: string[] = []
+  for (const kode of koder) {
+    const payload = (await lesKilde(`${UNDERFUNKSJON_PREFIKS}${kode}`))?.payload
+    if (payload?.kommunetall) kommunetall.push(...payload.kommunetall)
+    else mangler.push(kode)
+  }
+  return { kommunetall, mangler }
+}
 
 /** Rent lageroppslag. Returnerer null hvis temaet aldri er hentet. */
 export async function lesDatasett(tema: Tema): Promise<Datasvar | null> {

@@ -376,6 +376,8 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sam-dd-etikett { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); }
 .sam-dd-verdi { margin-left: auto; font-weight: 500; color: var(--ink-2, #5b5053); }
 .sam-dd-panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 280px; max-height: 380px; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--line, #d9cfd1); border-radius: 12px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(20, 20, 30, .15); display: grid; gap: 8px; }
+.sam-dd-gruppe { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); margin-top: 6px; }
+.sam-kode { font-weight: 600; color: var(--ink-2, #5b5053); }
 .sam-dd-panel .sam-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .sam-verktoy select:focus, .sam-velger select:focus { outline: 2px solid var(--accent, #e8112d); outline-offset: 1px; }
 .sam-kort { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
@@ -4017,7 +4019,7 @@ function okStartHtml(ar) {
         <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === state.okSam.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
         <label>Gruppe <select data-sam="gruppe">${SAM_GRUPPER.map(g => `<option value="${g.id}"${g.id === samValgteGrupper()[0] ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
       </div>
-      ${sam ? samStolpeSvg(sam.grupper.slice(0, 1)) : okLasterHtml()}
+      ${sam ? samStolpeSvg(sam.grupper.slice(0, 1).map(g => ({ ...g, rader: g.rader.filter(x => KOST_KOLONNER.some(k => k.ind === x.ind)) }))) : okLasterHtml()}
       <button type="button" class="ok-lenke" data-ok-side="sammenlign">Full sammenligning →</button>
     </section>`;
 
@@ -4059,6 +4061,93 @@ function okGrafHtml(ind, tittel, tekst) {
 /* ── Sammenligning mot grupper (alle Finnmark-kommuner) og næring/kraft ─────
    Alt regnes i nettleseren fra de nasjonale kommunetallene (OK_NASJONAL_INDEX),
    så samme test kjører for alle 18 kommuner uten nye kall til SSB. */
+/* Underfunksjoner i KOSTRA-tabell 12362, gruppert etter kodenummer (samme kilde som serveren). */
+const SAM_UNDER = [
+  { ind: "kost_f100", kode: "100", kort: "Politisk styring", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f110", kode: "110", kort: "Kontroll og revisjon", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f120", kode: "120", kort: "Administrasjon", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f121", kode: "121", kort: "Forvaltningsutgifter i eiendomsforvaltningen", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f130", kode: "130", kort: "Administrasjonslokaler", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f170", kode: "170", kort: "Årets premieavvik", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f171", kode: "171", kort: "Amortisering av tidligere års premieavvik", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f172", kode: "172", kort: "Pensjon", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f173", kode: "173", kort: "Premiefond", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f180", kode: "180", kort: "Diverse fellesutgifter", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f190", kode: "190", kort: "Interne serviceenheter", gruppe: "Administrasjon og fellesutgifter" },
+  { ind: "kost_f201", kode: "201", kort: "Barnehage", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f202", kode: "202", kort: "Grunnskole", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f211", kode: "211", kort: "Styrket tilbud til barn i barnehage", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f213", kode: "213", kort: "Voksenopplæring", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f215", kode: "215", kort: "Skolefritidstilbud", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f221", kode: "221", kort: "Barnehagelokaler og skyss", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f222", kode: "222", kort: "Skolelokaler", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f223", kode: "223", kort: "Skoleskyss", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f231", kode: "231", kort: "Aktivitetstilbud barn og unge", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f232", kode: "232", kort: "Helsestasjons- og skolehelsetjeneste", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f233", kode: "233", kort: "Annet forebyggende helsearbeid", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f234", kode: "234", kort: "Aktiviserings- og servicetjenester til eldre og personer med funksjonsnedsettelser mv.", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f241", kode: "241", kort: "Diagnose, behandling, habilitering og rehabilitering", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f242", kode: "242", kort: "Råd, veiledning og sosialt forebyggende arbeid", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f243", kode: "243", kort: "Tilbud til personer med rusproblemer", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f244", kode: "244", kort: "Barnevernstjeneste", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f251", kode: "251", kort: "Barnevernstiltak når barnet ikke er plassert av barnevernet", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f252", kode: "252", kort: "Barnevernstiltak når barnet er plassert av barnevernet", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f253", kode: "253", kort: "Helse- og omsorgstjenester i institusjon", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f254", kode: "254", kort: "Helse- og omsorgstjenester til hjemmeboende", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f255", kode: "255", kort: "Medfinansiering somatiske tjenester", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f256", kode: "256", kort: "Øyeblikkelig hjelp døgntilbud", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f257", kode: "257", kort: "Hjemmetjenester - personellbase knyttet til bofellesskap/samlokaliserte omsorgsboliger", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f258", kode: "258", kort: "Hjemmetjenester - ambulerende virksomhet med mer", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f261", kode: "261", kort: "Institusjonslokaler", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f265", kode: "265", kort: "Kommunalt disponerte boliger", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f273", kode: "273", kort: "Arbeidsrettede tiltak i kommunal regi", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f275", kode: "275", kort: "Introduksjonsordningen", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f276", kode: "276", kort: "Kvalifiseringsordningen", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f281", kode: "281", kort: "Ytelse til livsopphold", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f283", kode: "283", kort: "Bistand til etablering og opprettholdelse av egen bolig m.v.", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f285", kode: "285", kort: "Tjenester utenfor ordinært kommunalt ansvarsområde", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f290", kode: "290", kort: "Interkommunale samarbeid", gruppe: "Oppvekst, helse og sosial" },
+  { ind: "kost_f301", kode: "301", kort: "Plansaksbehandling", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f302", kode: "302", kort: "Byggesaksbehandling, opprettelse og endring av eiendom og eierseksjonering", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f303", kode: "303", kort: "Kart og oppmåling", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f304", kode: "304", kort: "Bygge- og delesaksbehandling, ansvarsrett og utslippstillatelser", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f305", kode: "305", kort: "Eierseksjonering", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f315", kode: "315", kort: "Boligbygging og fysiske bomiljøtiltak", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f320", kode: "320", kort: "Kommunal næringsvirksomhet", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f321", kode: "321", kort: "Konsesjonskraft, kraftrettigheter og annen kraft for videresalg", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f322", kode: "322", kort: "Produksjon, distribusjon og omsetning av kraft", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f325", kode: "325", kort: "Tilrettelegging og bistand for næringslivet", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f329", kode: "329", kort: "Landbruksforvaltning og landbruksbasert næringsutvikling", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f330", kode: "330", kort: "Samferdsel og transporttiltak", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f332", kode: "332", kort: "Kommunale veier", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f335", kode: "335", kort: "Rekreasjon i tettsted", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f338", kode: "338", kort: "Forebygging av branner og andre ulykker", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f339", kode: "339", kort: "Beredskap mot branner og andre ulykker", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f340", kode: "340", kort: "Produksjon av vann", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f345", kode: "345", kort: "Distribusjon av vann", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f350", kode: "350", kort: "Avløpsrensing", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f353", kode: "353", kort: "Avløpsnett og innsamling av avløpsvann", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f354", kode: "354", kort: "Tømming av slamavskillere, septiktanker o.l. på avløpsanlegg", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f355", kode: "355", kort: "Innsamling, gjenvinning og sluttbehandling av husholdningsavfall", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f360", kode: "360", kort: "Naturforvaltning og friluftsliv", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f365", kode: "365", kort: "Kulturminneforvaltning", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f370", kode: "370", kort: "Bibliotek", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f373", kode: "373", kort: "Kino", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f375", kode: "375", kort: "Muséer", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f377", kode: "377", kort: "Kunstformidling", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f380", kode: "380", kort: "Idrett og tilskudd til andres idrettsanlegg", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f381", kode: "381", kort: "Kommunale idrettsbygg og idrettsanlegg", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f383", kode: "383", kort: "Kulturskoler", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f385", kode: "385", kort: "Andre kulturaktiviteter og tilskudd til andres kulturbygg", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f386", kode: "386", kort: "Kommunale kulturbygg", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f390", kode: "390", kort: "Den norske kirke", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f392", kode: "392", kort: "Tilskudd til tros- og livssynssamfunn", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
+  { ind: "kost_f393", kode: "393", kort: "Gravplasser og krematorier", gruppe: "Plan, næring, samferdsel, kultur og øvrig" }
+];
+const SAM_OMRADER = [
+  ...KOST_KOLONNER.map(k => ({ ind: k.ind, kort: k.kort, gruppe: "Hovedområder" })),
+  ...SAM_UNDER,
+];
 const SAM_GRUPPER = [
   { id: "samme", navn: "Kommuner i samme størrelsesgruppe" },
   ...OK_STORRELSER.map(g => ({ id: "st:" + g.id, navn: g.navn })),
@@ -4124,7 +4213,7 @@ function samValgteGrupper() {
   return valgt.length ? valgt : ["samme"];
 }
 function samKater() {
-  const valgt = (state.okSam.kater ?? []).filter(ind => KOST_KOLONNER.some(k => k.ind === ind));
+  const valgt = (state.okSam.kater ?? []).filter(ind => SAM_OMRADER.some(k => k.ind === ind));
   return valgt.length ? valgt : KOST_KOLONNER.map(k => k.ind);
 }
 function samRader(ar) {
@@ -4132,7 +4221,7 @@ function samRader(ar) {
   const kode = samKode(r, ar), folk = samFolk(kode, ar);
   const grupper = samValgteGrupper().map(id => {
     const kommuner = samGruppe(kode, ar, id);
-    const rader = KOST_KOLONNER.map(k => {
+    const rader = SAM_OMRADER.map(k => {
       const v = samVerdi(kode, ar, k.ind);
       const g = samStatVerdi(kommuner.map(c => samVerdi(c, ar, k.ind)).filter(x => x != null), s.stat);
       const avvik = v != null && g != null ? v - g : null;
@@ -4152,7 +4241,7 @@ function samLinjeVerdi(k, y) {
 function samUtviklingSerier() {
   const r = samKommune(), gruppe = samGruppeNavn(samValgteGrupper()[0]);
   return samKater().slice(0, 4).flatMap((ind, i) => {
-    const navn = KOST_KOLONNER.find(k => k.ind === ind)?.kort ?? ind;
+    const navn = SAM_OMRADER.find(k => k.ind === ind)?.kort ?? ind;
     return [
       { key: `kat:kommune:${ind}`, navn: `${navn} · ${r.navn}`, farge: AREA_FARGE[i], total: false },
       { key: `kat:gruppe:${ind}`, navn: `${navn} · ${gruppe}`, farge: AREA_FARGE[i], total: false, comparison: true },
@@ -4194,19 +4283,42 @@ document.addEventListener("toggle", e => {
 }, true);
 function samDropdown(id, etikett, valg, attr, ekstra = "") {
   const antall = valg.filter(v => v.on).length;
+  let gruppe = null;
+  const rader = valg.map(v => {
+    const overskrift = v.gruppe && v.gruppe !== gruppe ? `<div class="sam-dd-gruppe">${escapeHTML(v.gruppe)}</div>` : "";
+    gruppe = v.gruppe ?? gruppe;
+    return `${overskrift}<label class="sam-chk" title="${escapeHTML(v.title ?? "")}"><input type="checkbox" ${attr}="${v.id}"${v.on ? " checked" : ""}> ${v.kode ? `<span class="sam-kode">${v.kode}</span> ` : ""}${escapeHTML(v.navn)}</label>`;
+  }).join("");
   return `<details class="sam-dd" data-dd="${id}"${samAapneDD.has(id) ? " open" : ""}>
     <summary><span class="sam-dd-etikett">${etikett}</span><span class="sam-dd-verdi">${antall} valgt</span></summary>
-    <div class="sam-dd-panel">${ekstra}${valg.map(v => `<label class="sam-chk" title="${escapeHTML(v.title ?? "")}"><input type="checkbox" ${attr}="${v.id}"${v.on ? " checked" : ""}> ${escapeHTML(v.navn)}</label>`).join("")}</div>
+    <div class="sam-dd-panel">${ekstra}${rader}</div>
   </details>`;
 }
 
+/* Underfunksjoner hentes først når de er valgt i sammenligningen, én gang per kode. */
+state.okUnder = state.okUnder || {};
+function okSikreUnderfunksjoner() {
+  const koder = samKater().filter(i => SAM_UNDER.some(u => u.ind === i)).map(i => i.slice(6)).filter(k => !state.okUnder[k]);
+  if (!koder.length) return;
+  koder.forEach(k => state.okUnder[k] = "laster");
+  fetchWithTimeout(`/api/ssb/funksjon?koder=${koder.join(",")}`, { cache: "no-store" }, 60000)
+    .then(async res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+    .then(svar => {
+      for (const [kode, ar, ind, verdi] of svar.datasett.kommunetall) OK_NASJONAL_INDEX.set(`${kode}|${ar}|${ind}`, verdi);
+      (svar.mangler ?? []).forEach(k => state.okUnder[k] = "mangler");
+      koder.filter(k => !(svar.mangler ?? []).includes(k)).forEach(k => state.okUnder[k] = "klar");
+      render();
+    })
+    .catch(() => { koder.forEach(k => state.okUnder[k] = "feil"); render(); });
+}
 function okSamHtml(ar) {
   if (!OK_NASJONAL_INDEX) return okLasterHtml();
+  okSikreUnderfunksjoner();
   const s = state.okSam;
   const { r, folk, grupper } = samRader(ar);
   const kater = samKater();
   const valgte = samValgteGrupper();
-  const valgteOmrader = KOST_KOLONNER.filter(k => kater.includes(k.ind));
+  const valgteOmrader = SAM_OMRADER.filter(k => kater.includes(k.ind));
   const vist = grupper.map(g => ({ ...g, rader: g.rader.filter(x => kater.includes(x.ind)) }));
   const gruppeTittel = grupper.map(g => g.navn.charAt(0).toLowerCase() + g.navn.slice(1)).join(" og ");
   const statNavn = SAM_STATISTIKK.find(x => x.id === s.stat)?.navn ?? "";
@@ -4229,7 +4341,7 @@ function okSamHtml(ar) {
       <div class="sam-verktoy" role="group" aria-label="Valg for sammenligning">
         <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === s.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
         ${samDropdown("gruppe", "Sammenlign med", SAM_GRUPPER.map(g => ({ id: g.id, navn: g.navn, title: SAM_DEF[g.id] ?? "", on: valgte.includes(g.id) })), "data-sam-gruppe")}
-        ${samDropdown("omrade", "Tjenesteområder", KOST_KOLONNER.map(k => ({ id: k.ind, navn: k.kort, on: kater.includes(k.ind) })), "data-sam-kater", `<button type="button" class="ok-lenke" data-sam-kat-alle="1">Velg alle</button>`)}
+        ${samDropdown("omrade", "Tjenesteområder", SAM_OMRADER.map(k => ({ id: k.ind, navn: k.kort, kode: k.kode, gruppe: k.gruppe, on: kater.includes(k.ind) })), "data-sam-kater", `<button type="button" class="ok-lenke" data-sam-kat-alle="1">Velg alle</button>`)}
         <label title="${SAM_DEF[s.stat] ?? ""}">Statistikk <select data-sam="stat">${SAM_STATISTIKK.map(g => `<option value="${g.id}" title="${SAM_DEF[g.id] ?? ""}"${g.id === s.stat ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
         <label>År <select data-sam-ar>${okValgHtml(okAarListe(true), ar)}</select></label>
       </div>
@@ -4443,7 +4555,7 @@ document.addEventListener("click", ev => {
   if (samKat) {
     const cur = new Set(samKater()), ind = samKat.dataset.samKat;
     cur.has(ind) ? cur.delete(ind) : cur.add(ind);
-    if (cur.size) { state.okSam = { ...state.okSam, kater: KOST_KOLONNER.map(k => k.ind).filter(i => cur.has(i)) }; okLagre(); render(); }
+    if (cur.size) { state.okSam = { ...state.okSam, kater: SAM_OMRADER.map(k => k.ind).filter(i => cur.has(i)) }; okLagre(); render(); }
     return;
   }
   const eksport = ev.target.closest("[data-ok-png],[data-ok-csv]");
@@ -4495,7 +4607,7 @@ document.addEventListener("change", ev => {
     const valgt = new Set(samKater());
     if (s.checked) valgt.add(s.dataset.samKater); else valgt.delete(s.dataset.samKater);
     if (!valgt.size) { s.checked = true; return; }
-    state.okSam = { ...state.okSam, kater: KOST_KOLONNER.map(k => k.ind).filter(i => valgt.has(i)) };
+    state.okSam = { ...state.okSam, kater: SAM_OMRADER.map(k => k.ind).filter(i => valgt.has(i)) };
     okLagre(); render();
   }
   else if (s.matches?.("[data-sam]")) {
