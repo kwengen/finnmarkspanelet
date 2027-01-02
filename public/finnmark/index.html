@@ -804,6 +804,29 @@ details.tableview[open] > summary::before { content: "▾"; }
 @media (max-width: 560px) {
   .strategy-tile-head { grid-template-columns: 1fr; gap: 5px; }
 }
+/* Kommuneøkonomi: kommunevalg, oversikt og detaljsider */
+.ok-side { display: grid; gap: 14px; }
+.ok-velger { position: relative; justify-self: start; max-width: 100%; }
+.ok-velger-knapp { display: flex; align-items: center; gap: 8px; max-width: min(560px, 100%); padding: 8px 12px; border: 1px solid var(--line, #d9d3c7); border-radius: 8px; background: var(--paper, #fff); cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.ok-velger-etikett { font-size: 12px; color: var(--ink-2, #6b6357); text-transform: uppercase; letter-spacing: .04em; }
+.ok-velger-valgt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ok-velger-boks { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: min(360px, 90vw); padding: 12px; border: 1px solid var(--line, #d9d3c7); border-radius: 10px; background: var(--paper, #fff); box-shadow: 0 10px 30px rgba(0,0,0,.12); display: grid; gap: 8px; }
+.ok-velger-sok { width: 100%; padding: 7px 9px; border: 1px solid var(--line, #d9d3c7); border-radius: 6px; font: inherit; }
+.ok-velger-handling { display: flex; gap: 12px; font-size: 13px; }
+.ok-velger-handling button, .ok-lenke { background: none; border: 0; padding: 0; color: var(--accent, #b3261e); cursor: pointer; font: inherit; text-decoration: underline; }
+.ok-velger-liste { max-height: 320px; overflow: auto; display: grid; gap: 2px; }
+.ok-rad { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; }
+.ok-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.ok-nav button { padding: 6px 12px; border: 1px solid var(--line, #d9d3c7); border-radius: 999px; background: var(--paper, #fff); cursor: pointer; font: inherit; }
+.ok-nav button[aria-current="page"] { background: var(--ink, #1d1b18); color: var(--paper, #fff); border-color: var(--ink, #1d1b18); }
+.ok-kortrad { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.ok-kort-bred { grid-column: 1 / -1; }
+.ok-tall-liste { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.ok-tall-liste li { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; }
+.ok-prikk { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ok-periode { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 13px; }
+.ok-kostvelger { font-size: 13px; }
+.ok-ar { font-size: 13px; }
 </style>
 
 <header class="masthead">
@@ -1554,9 +1577,10 @@ const state = {
    valgtidspunkt, så en kommune som fjernes ikke maler om de andre. */
 const slotOf = new Map();
 function assignSlots() {
-  for (const k of [...slotOf.keys()]) if (!state.selected.includes(k)) slotOf.delete(k);
+  const utvalg = state.tab === "okonomi" ? state.okKommuner : state.selected;
+  for (const k of [...slotOf.keys()]) if (!utvalg.includes(k)) slotOf.delete(k);
   const used = new Set(slotOf.values());
-  for (const k of state.selected) {
+  for (const k of utvalg) {
     if (slotOf.has(k)) continue;
     const free = SLOTS.find(s => !used.has(s));
     if (free) { slotOf.set(k, free); used.add(free); }
@@ -2069,7 +2093,7 @@ function renderThemePanel(tema, host) {
           ? tilesHTML(ind, series, state.norm, valueOf)
           : `<p class="empty">${byAge ? "Ingen aldersgrupper valgt." : "Ingen regioner valgt."}</p>`}
       </aside>
-    </div>${tema === "okonomi" ? kostnadsSeksjon() + referanseSeksjon() : ""}`;
+    </div>`;
 
   lineChart(host.querySelector("[data-chart]"), { ind, series, ys, norm: state.norm, valueOf });
 }
@@ -2094,58 +2118,6 @@ const KOST_KOLONNER = [
   { ind: "kost_administrasjon", kort: "Administrasjon" },
   { ind: "kost_fellesutgifter", kort: "Fellesutgifter" },
 ];
-
-/** År der kostnadstall finnes, nyeste først. */
-function kostAar() {
-  const ar = [];
-  for (let y = YEAR_MAX; y >= YEAR_MIN; y--) {
-    if (REGIONS.some(r => FACT_INDEX.has(`${r.key}|${y}|kost_grunnskole`))) ar.push(y);
-  }
-  return ar;
-}
-
-function kostnadsSeksjon() {
-  const ar = kostAar();
-  if (!ar.length) {
-    return `<section class="card"><div class="card-head"><h2>Kostnad per innbygger etter tjenesteområde</h2></div>
-      <div class="empty">Kostnadstallene er ikke hentet ennå.</div></section>`;
-  }
-  if (!ar.includes(state.kostAr)) state.kostAr = ar[0];
-  const y = state.kostAr;
-  if (!state.kostFelt) state.kostFelt = KOST_KOLONNER.map(k => k.ind);
-  const valgte = KOST_KOLONNER.filter(k => state.kostFelt.includes(k.ind));
-
-  const velger = ar.map(a => `<option value="${a}"${a === y ? " selected" : ""}>${a}</option>`).join("");
-  const feltvelger = KOST_KOLONNER.map(k => `<label class="kost-felt"><input type="checkbox" data-kostfelt="${k.ind}"${state.kostFelt.includes(k.ind) ? " checked" : ""}> ${k.kort}</label>`).join("");
-  const rad = (key, navn, total) => `<tr class="${total ? "total-row" : ""}">
-      <td><span class="muni-key">${navn}</span></td>
-      ${valgte.map(k => `<td>${fmt(value(key, y, k.ind, "abs", y), k.ind, "abs")}</td>`).join("")}</tr>`;
-  const rader = REGIONS.map(r => rad(r.key, r.navn, false)).join("") + rad(TOTAL_KEY, "Finnmark samlet (vektet)", true);
-  const head = `<tr><th>Kommune</th>${valgte.map(k => `<th>${k.kort}</th>`).join("")}</tr>`;
-  const tabell = valgte.length
-    ? `<div class="table-scroll"><table><thead>${head}</thead><tbody>${rader}</tbody></table></div>`
-    : `<p class="empty">Velg minst ett felt for å vise tabellen.</p>`;
-
-  return `<section class="card kost-card">
-    <div class="card-head">
-      <h2>Kostnad per innbygger etter tjenesteområde</h2>
-      <span class="unit">kr per innbygger, netto driftsutgifter</span>
-    </div>
-    <p class="desc">Hva kommunene bruker per innbygger på skole, barnehage, helse, sosial og øvrige hovedkategorier.
-      Kategoriene er SSBs funksjonsgrupper og er ikke summert til en total.
-      Negative tall betyr at inntektene på området er større enn utgiftene.
-      «Finnmark samlet» er vektet etter folketall.</p>
-    <div style="margin-bottom:10px"><label>År <select data-kostar aria-label="År">${velger}</select></label></div>
-    <fieldset class="kost-felter" style="border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px">
-      <legend style="font-weight:600;margin-bottom:4px">Felt</legend>${feltvelger}
-    </fieldset>
-    ${tabell}
-    <div class="source">
-      <span>Kilde: ${kildeHTML("kostra:12362")}</span>
-      <span>Hentet: ${hentet("kost_grunnskole")}</span>
-    </div>
-  </section>`;
-}
 
 /* ── Vadsø mot nasjonal referansegruppe (oppsettet i KOSTRA-analysen) ───── */
 /* Navn per funksjonskode, hentet fra SSB tabell 12362. */
@@ -3688,6 +3660,226 @@ async function copyShareUrl() {
   window.setTimeout(() => { status.textContent = ""; }, 4000);
 }
 
+/* ═══ KOMMUNEØKONOMI: oversikt, detaljer og kommunevalg ═══════════════════
+   Kommuneøkonomi har eget kommunevalg (lagret på denne enheten) og egne
+   sider. Delt kommunevalg og måleform for de andre fanene er uendret. */
+const OK_LAGRING = "finnmark.okonomi.v1";
+const OK_STANDARD = ["vadso", "alta", "hammerfest", "sorvaranger"];
+const OK_OMRADER = [
+  { id: "driftsresultat", ind: "driftsresultat", navn: "Netto driftsresultat",
+    tekst: "Netto driftsresultat i prosent av driftsinntektene. Positive tall betyr at driften gir overskudd som kan settes av til fond; negative tall betyr underskudd." },
+  { id: "fond", ind: "disposisjonsfond", navn: "Disposisjonsfond",
+    tekst: "Disposisjonsfond i prosent av driftsinntektene. Fondene er en buffer mot uventede utgifter og svingninger i inntektene." },
+  { id: "gjeld", ind: "lanegjeld", navn: "Netto lånegjeld",
+    tekst: "Netto lånegjeld per innbygger i kroner. Viser hvor mye økonomien er bundet av lån." },
+  { id: "frie", ind: "frieinntekter", navn: "Frie inntekter",
+    tekst: "Frie inntekter per innbygger i kroner: skatt og rammetilskudd som kommunen kan bruke fritt." },
+];
+const OK_SIDER = [
+  { id: "start", navn: "Oversikt" },
+  ...OK_OMRADER.map(o => ({ id: o.id, navn: o.navn })),
+  { id: "kostnad", navn: "Kostnad per innbygger" },
+  { id: "referanse", navn: "Vadsø mot referansegruppe" },
+];
+Object.assign(state, { okKommuner: [...OK_STANDARD], okSide: "start", okApen: false, okSok: "", okFokus: false, okAr: null, okFra: YEAR_MIN, okTil: null, okKostInd: "kost_helse" });
+
+function okLesValg() {
+  try {
+    const v = JSON.parse(localStorage.getItem(OK_LAGRING) || "null");
+    if (!v) return;
+    if (Array.isArray(v.kommuner)) state.okKommuner = v.kommuner.filter(k => k === TOTAL_KEY || REGION_BY_KEY[k]);
+    if (OK_SIDER.some(o => o.id === v.side)) state.okSide = v.side;
+    if (v.kostInd && IND[v.kostInd]) state.okKostInd = v.kostInd;
+  } catch { /* privat modus eller ugyldig lagring: bruk standardvalget */ }
+}
+function okLagre() {
+  try {
+    localStorage.setItem(OK_LAGRING, JSON.stringify({ kommuner: state.okKommuner, side: state.okSide, kostInd: state.okKostInd }));
+  } catch { /* lagring ikke tilgjengelig: valget gjelder til siden lastes på nytt */ }
+}
+okLesValg();
+
+/* Siste år der kommuneøkonomien har tall. Bygges fra alle kommunene, så
+   standardåret ikke hopper når man endrer utvalget. */
+const OK_NOKKELINDIKATORER = ["driftsresultat", "disposisjonsfond", "lanegjeld", "frieinntekter", "kost_helse"];
+function okSisteAar() {
+  for (let y = YEAR_MAX; y >= YEAR_MIN; y--) {
+    if (REGIONS.some(r => OK_NOKKELINDIKATORER.some(i => raw(r.key, y, i) != null))) return y;
+  }
+  return YEAR_MIN;
+}
+function okAr() {
+  if (!state.okAr || state.okAr < YEAR_MIN || state.okAr > YEAR_MAX) state.okAr = okSisteAar();
+  return state.okAr;
+}
+const okTilAar = () => state.okTil ?? okSisteAar();
+function okYears() {
+  const fra = Math.min(state.okFra, okTilAar()), til = okTilAar();
+  return Array.from({ length: til - fra + 1 }, (_, i) => fra + i);
+}
+function okSerier() {
+  return state.okKommuner.map(k => ({ key: k, navn: nameOf(k), farge: colorOf(k), total: k === TOTAL_KEY }));
+}
+const okAlleKommuner = () => [TOTAL_KEY, ...REGIONS.map(r => r.key)];
+function okValgHtml(verdier, valgt) {
+  return verdier.map(v => `<option value="${v}"${v === valgt ? " selected" : ""}>${v}</option>`).join("");
+}
+const okAarListe = (asc) => {
+  const ar = [];
+  for (let y = YEAR_MIN; y <= okSisteAar(); y++) ar.push(y);
+  return asc ? ar : ar.reverse();
+};
+
+function okVelgerHtml() {
+  const valgte = state.okKommuner;
+  const vis = valgte.length ? valgte.map(nameOf).join(", ") : "Ingen valgt";
+  const sok = state.okSok.trim().toLowerCase();
+  const alle = [TOTAL_KEY, ...REGIONS.map(r => r.key)];
+  const treff = alle.filter(k => !sok || nameOf(k).toLowerCase().includes(sok));
+  const liste = treff.map(k => `<label class="ok-rad"><input type="checkbox" data-ok-kommune="${k}"${valgte.includes(k) ? " checked" : ""}> <span>${escapeHTML(nameOf(k))}</span></label>`).join("");
+  return `<div class="ok-velger" data-ok-velger>
+    <button type="button" class="ok-velger-knapp" data-ok-apne aria-expanded="${state.okApen}">
+      <span class="ok-velger-etikett">Kommuner</span>
+      <span class="ok-velger-valgt">${escapeHTML(vis)}</span><span aria-hidden="true">▾</span>
+    </button>
+    ${state.okApen ? `<div class="ok-velger-boks">
+      <input type="search" class="ok-velger-sok" data-ok-sok placeholder="Søk etter kommune" aria-label="Søk etter kommune" value="${escapeHTML(state.okSok)}">
+      <div class="ok-velger-handling"><button type="button" data-ok-alle>Velg alle</button><button type="button" data-ok-ingen>Fjern alle</button></div>
+      <div class="ok-velger-liste">${liste || '<p class="empty">Ingen treff.</p>'}</div>
+      <p class="cap-note">${valgte.length} valgt. Valget lagres på denne enheten.</p>
+    </div>` : ""}
+  </div>`;
+}
+
+function okNavHtml() {
+  return `<nav class="ok-nav" aria-label="Områder">${OK_SIDER.map(o =>
+    `<button type="button" data-ok-side="${o.id}" aria-current="${o.id === state.okSide ? "page" : "false"}">${o.navn}</button>`).join("")}</nav>`;
+}
+
+function okStartHtml(ar) {
+  if (!state.okKommuner.length) {
+    return `<section class="card"><div class="empty">Velg minst én kommune for å se tallene.</div></section>`;
+  }
+  const kort = OK_OMRADER.map(o => `
+    <section class="card ok-kort">
+      <div class="card-head"><h2>${o.navn}</h2><span class="unit">${IND[o.ind].enhet} · ${ar}</span></div>
+      <ul class="ok-tall-liste">${state.okKommuner.map(k => `<li><span class="ok-prikk" style="background:${colorOf(k)}"></span><span>${escapeHTML(nameOf(k))}</span><strong>${fmt(value(k, ar, o.ind, "abs"), o.ind, "abs")}</strong></li>`).join("")}</ul>
+      <button type="button" class="ok-lenke" data-ok-side="${o.id}">Se utvikling og tabell →</button>
+    </section>`).join("");
+
+  const kostInd = ["kost_helse", "kost_grunnskole", "kost_barnehage", "kost_sosial", "kost_barnevern"];
+  const kostTabell = `<section class="card ok-kort ok-kort-bred">
+      <div class="card-head"><h2>Kostnad per innbygger</h2><span class="unit">kr · ${ar}</span></div>
+      <div class="table-scroll"><table><thead><tr><th>Kommune</th>${kostInd.map(i => `<th>${IND[i].navn.replace(" – kr per innbygger", "")}</th>`).join("")}</tr></thead>
+      <tbody>${state.okKommuner.map(k => `<tr><td>${escapeHTML(nameOf(k))}</td>${kostInd.map(i => `<td>${fmt(value(k, ar, i, "abs"), i, "abs")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+      <button type="button" class="ok-lenke" data-ok-side="kostnad">Alle områder og utvikling →</button>
+    </section>`;
+
+  const r = (kode, m) => REF_INDEX.get(`${kode}|${ar}|${m}`);
+  const folk = REF_INDEX.get(`_folk|${ar}|vadso`);
+  const refRader = [["FGK9", "Helse og omsorg"], ["FGK12", "Sosialsektoren (uten barnevern)"], ["FGK13", "Barnevern"], ["FGK8b", "Grunnskole"], ["FGK7", "Barnehage"], ["FGK1b", "Administrasjon"]]
+    .map(([kode, navn]) => {
+      const v = r(kode, "vadso"), g = r(kode, "gjsnitt");
+      const mill = v != null && g != null && folk ? (v - g) * folk / 1e6 : null;
+      return `<li><span class="ok-prikk" style="background:var(--s1)"></span><span>${navn}</span><strong>${mill == null ? "–" : (mill > 0 ? "+" : "") + nf(mill, 1) + " mill. kr"}</strong></li>`;
+    }).join("");
+  const referanseKort = `<section class="card ok-kort ok-kort-bred">
+      <div class="card-head"><h2>Vadsø mot referansegruppe</h2><span class="unit">avvik i mill. kr · ${ar}</span></div>
+      ${REF_INDEX.has(`_ref|${ar}|n`)
+        ? `<ul class="ok-tall-liste">${refRader}</ul><p class="cap-note">Positivt avvik betyr høyere utgift enn gjennomsnittet i referansegruppen.</p>`
+        : `<div class="empty">Referansetallene finnes ikke for ${ar}.</div>`}
+      <button type="button" class="ok-lenke" data-ok-side="referanse">Se hele tabellen →</button>
+    </section>`;
+
+  return `<div class="ok-kortrad">${kort}${kostTabell}${referanseKort}</div>
+    <div class="ok-ar"><label>Tallår <select data-ok-ar aria-label="Tallår">${okValgHtml(okAarListe(false), ar)}</select></label></div>`;
+}
+
+function okGrafHtml(ind, tittel, tekst) {
+  const ys = okYears();
+  const series = okSerier();
+  const fra = Math.min(state.okFra, okTilAar()), til = okTilAar();
+  const ytrede = series.length
+    ? `<div data-ok-graf></div>
+       <details class="tableview" open><summary>Tabell</summary>${tableHTML(ind, series, ys, "abs")}</details>`
+    : `<div class="empty">Velg minst én kommune for å se tallene.</div>`;
+  return `<section class="card">
+    <div class="card-head"><h2>${tittel}</h2><span class="unit">${IND[ind].enhet}</span></div>
+    <p class="desc">${tekst}</p>
+    <div class="ok-periode">
+      <label>Fra <select data-ok-fra>${okValgHtml(okAarListe(true), fra)}</select></label>
+      <label>Til <select data-ok-til>${okValgHtml(okAarListe(true), til)}</select></label>
+    </div>
+    ${legendHTML(series)}
+    ${ytrede}
+    <div class="source">
+      <span>Kilde: ${kildeHTML(IND[ind].kilde)}</span>
+      <span>Hentet: ${hentet(ind)}</span>
+    </div>
+  </section>`;
+}
+
+function renderOkonomi(host) {
+  const ar = okAr();
+  const side = state.okSide;
+  let innhold = "", graf = null;
+  if (side === "start") innhold = okStartHtml(ar);
+  else if (side === "referanse") innhold = referanseSeksjon() || `<section class="card"><div class="empty">Referansetallene er ikke hentet ennå.</div></section>`;
+  else if (side === "kostnad") {
+    const kostVelger = `<label class="ok-kostvelger">Område <select data-ok-kost aria-label="Område">${KOST_KOLONNER.map(k => `<option value="${k.ind}"${k.ind === state.okKostInd ? " selected" : ""}>${k.kort}</option>`).join("")}</select></label>`;
+    innhold = kostVelger + okGrafHtml(state.okKostInd, IND[state.okKostInd].navn, "Netto driftsutgifter per innbygger i kroner, etter SSBs funksjonsgrupper. Gruppene summeres ikke til en total. Negative tall betyr at inntektene på området er større enn utgiftene.");
+    graf = state.okKostInd;
+  } else {
+    const o = OK_OMRADER.find(x => x.id === side);
+    innhold = okGrafHtml(o.ind, o.navn, o.tekst);
+    graf = o.ind;
+  }
+  host.innerHTML = `<div class="ok-side">
+    ${okVelgerHtml()}
+    ${okNavHtml()}
+    ${innhold}
+  </div>`;
+  if (graf && state.okKommuner.length) {
+    const el = host.querySelector("[data-ok-graf]");
+    if (el) lineChart(el, { ind: graf, series: okSerier(), ys: okYears(), norm: "abs", valueOf: undefined });  /* eksplisitt: ellers gir objektets arvede valueOf feil */
+  }
+  if (state.okApen) {
+    const sok = host.querySelector("[data-ok-sok]");
+    if (sok && state.okFokus) { sok.focus(); sok.setSelectionRange(sok.value.length, sok.value.length); }
+  }
+  state.okFokus = false;
+}
+
+/* Hendelser for kommuneøkonomi — egne lyttere, så de andre fanene er uberørt. */
+document.addEventListener("click", ev => {
+  const velger = document.querySelector("[data-ok-velger]");
+  if (state.okApen && velger && !velger.contains(ev.target)) { state.okApen = false; render(); return; }
+  const b = ev.target.closest("[data-ok-apne],[data-ok-side],[data-ok-alle],[data-ok-ingen]");
+  if (!b) return;
+  if (b.hasAttribute("data-ok-apne")) state.okApen = !state.okApen;
+  else if (b.hasAttribute("data-ok-side")) { state.okSide = b.dataset.okSide; state.okApen = false; okLagre(); }
+  else if (b.hasAttribute("data-ok-alle")) { state.okKommuner = okAlleKommuner(); okLagre(); }
+  else if (b.hasAttribute("data-ok-ingen")) { state.okKommuner = []; okLagre(); }
+  render();
+});
+document.addEventListener("input", ev => {
+  if (!ev.target.matches?.("[data-ok-sok]")) return;
+  state.okSok = ev.target.value;
+  state.okFokus = true;
+  render();
+});
+document.addEventListener("change", ev => {
+  const s = ev.target;
+  if (s.matches?.("[data-ok-kommune]")) {
+    const k = s.dataset.okKommune;
+    state.okKommuner = s.checked ? [...state.okKommuner.filter(x => x !== k), k] : state.okKommuner.filter(x => x !== k);
+    okLagre(); render();
+  } else if (s.matches?.("[data-ok-ar]")) { state.okAr = +s.value; render(); }
+  else if (s.matches?.("[data-ok-fra]")) { state.okFra = +s.value; if (state.okFra > okTilAar()) state.okTil = state.okFra; render(); }
+  else if (s.matches?.("[data-ok-til]")) { state.okTil = +s.value; if (state.okTil < state.okFra) state.okFra = state.okTil; render(); }
+  else if (s.matches?.("[data-ok-kost]")) { state.okKostInd = s.value; okLagre(); render(); }
+});
+
 tabsEl.innerHTML = TABS_SYNLIG.map(t =>
   `<button role="tab" type="button" data-tab="${t.id}" aria-selected="${t.id === state.tab}">${t.navn}</button>`
 ).join("");
@@ -3741,7 +3933,7 @@ function render() {
 
   const rail = document.querySelector(".rail");
   if (rail) {
-    const hideStrategyRail = state.tab === "strategi";
+    const hideStrategyRail = state.tab === "strategi" || state.tab === "okonomi";
     rail.hidden = hideStrategyRail;
     rail.style.display = hideStrategyRail ? "none" : "";
   }
@@ -3759,6 +3951,7 @@ function render() {
   else if (state.tab === "valganalyser") renderValganalyser(host);
   else if (state.tab === "sammen") renderSammen(host);
   else if (state.tab === "strategi") renderStrategi(host);
+  else if (state.tab === "okonomi") renderOkonomi(host);
   else if (state.tab === "befolkning" && state.befView === "struktur") renderPyramid(host);
   else renderThemePanel(state.tab, host);
   syncShareUrl();
@@ -3897,13 +4090,6 @@ document.addEventListener("change", ev => {
     }
     render();
   }
-  else if (s.dataset.kostfelt !== undefined) {
-    const valgt = new Set(state.kostFelt);
-    if (s.checked) valgt.add(s.dataset.kostfelt); else valgt.delete(s.dataset.kostfelt);
-    state.kostFelt = KOST_KOLONNER.map(k => k.ind).filter(i => valgt.has(i));
-    render();
-  }
-  else if (s.dataset.kostar !== undefined) { state.kostAr = +s.value; render(); }
   else if (s.dataset.refar !== undefined) { state.refAr = +s.value; render(); }
   else if (s.dataset.refsektor !== undefined) { state.refSektor = s.value; render(); }
   else if (s.dataset.indpicker) { state.ind[s.dataset.indpicker] = s.value; render(); }
