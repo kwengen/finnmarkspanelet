@@ -22,10 +22,11 @@ import {
   hentKildeSysselsettingsandel,
 } from './naering'
 import { hentKildeHoved, hentKildeDisposisjonsfond, hentKildeNokkeltall, hentKildeTjenesteomrader } from './okonomi'
+import { hentKildeReferanse } from './referanse'
 import { hentKildeKommunestyre } from './valg'
 import { hentKildeFylkestingsvalg, hentKildeStortingsvalg } from './valgresultat'
 import type { Kommune } from './regioner'
-import type { Datasett, Faktarad, Mandatrad, Sammenligningsrad, Strukturrad, Tema, Valgrad } from './types'
+import type { Datasett, Faktarad, Mandatrad, Referanserad, Sammenligningsrad, Strukturrad, Tema, Valgrad } from './types'
 import { KONTRAKT_VERSJON } from './types'
 
 /** Én kildes eget bidrag til et tema — det som faktisk hurtigbufres. */
@@ -38,6 +39,7 @@ export interface KildePayload {
   mandater?: Mandatrad[]
   aldersbaand?: string[]
   kodebruk?: Record<string, Record<number, string[]>>
+  referanse?: Referanserad[]
   advarsler: string[]
 }
 
@@ -82,6 +84,7 @@ export const KILDE_REGISTRY: KildeDef[] = [
   { id: 'okonomi:12143', tema: 'okonomi', navn: 'Disposisjonsfond', kilde: 'kostra:12143', hent: hentKildeDisposisjonsfond },
   { id: 'okonomi:12137', tema: 'okonomi', navn: 'Netto lånegjeld per innbygger', kilde: 'kostra:12137', hent: hentKildeNokkeltall },
   { id: 'okonomi:12362', tema: 'okonomi', navn: 'Kostnad per innbygger etter tjenesteområde', kilde: 'kostra:12362', hent: hentKildeTjenesteomrader },
+  { id: 'okonomi:referanse', tema: 'okonomi', navn: 'Nasjonal referansegruppe (5 000–10 000 innbyggere)', kilde: 'kostra:12362 · ssb:01222', hent: hentKildeReferanse },
   { id: 'valg:01180', tema: 'valg', navn: 'Kommunestyrevalg', kilde: 'ssb:01180', hent: hentKildeKommunestyre },
   { id: 'valg:valgresultat', tema: 'valg', navn: 'Stortingsvalg', kilde: 'valgresultat.no', hent: hentKildeStortingsvalg },
   { id: 'valg:fylkesting', tema: 'valg', navn: 'Fylkestingsvalg', kilde: 'valgresultat.no', hent: hentKildeFylkestingsvalg },
@@ -106,6 +109,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
   const sammenligninger: Sammenligningsrad[] = []
   const resultater: Valgrad[] = []
   const mandater: Mandatrad[] = []
+  const referanse: Referanserad[] = []
   const advarsler: string[] = []
   const aldersbaand = new Set<string>()
   const kodebruk: Record<string, Record<number, string[]>> = {}
@@ -119,6 +123,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
     if (p.sammenligninger) sammenligninger.push(...p.sammenligninger)
     if (p.resultater) resultater.push(...p.resultater)
     if (p.mandater) mandater.push(...p.mandater)
+    if (p.referanse) referanse.push(...p.referanse)
     if (p.advarsler) advarsler.push(...p.advarsler)
     if (p.aldersbaand) p.aldersbaand.forEach((b) => aldersbaand.add(b))
     if (p.kodebruk) {
@@ -146,6 +151,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
     ...(sammenligninger.length ? { sammenligninger } : {}),
     ...(resultater.length ? { resultater } : {}),
     ...(mandater.length ? { mandater } : {}),
+    ...(referanse.length ? { referanse } : {}),
     kodebruk,
     advarsler,
   }

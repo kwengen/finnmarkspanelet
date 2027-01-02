@@ -7,6 +7,16 @@
  * versjonen under endres samtidig.
  */
 
+/**
+ * [kode, år, måling, verdi] — nasjonal referansegruppe for kostnad per
+ * innbygger (kr). Kode er SSB-funksjonskode (f.eks. «FGK9» eller «257»),
+ * eller «_folk» / «_ref» for hjelpeverdier. Måling «vadso» er Vadsøs verdi
+ * under funksjonen, «_folk» sin «vadso» er Vadsøs folketall, og «_ref» sin
+ * «n» er antall kommuner i referansegruppen. Gjennomsnitt, median og
+ * trimmet gjennomsnitt er uvektede over referansegruppen.
+ */
+export type Referanserad = [string, number, 'vadso' | 'gjsnitt' | 'median' | 'trim' | 'n', number]
+
 /** Økes bare ved brytende endringer i radformatet. Klienten sjekker den. */
 export const KONTRAKT_VERSJON = 1
 
@@ -47,6 +57,7 @@ export interface Datasett {
   sammenligninger?: Sammenligningsrad[]
   resultater?: Valgrad[]
   mandater?: Mandatrad[]
+  referanse?: Referanserad[]
   /** region → år → kommunekodene tallene faktisk ble hentet under. */
   kodebruk: Record<string, Record<number, string[]>>
   /** Ting som gikk bra nok til å fortsette, men som noen bør se på. */

@@ -1173,6 +1173,7 @@ const AGE_REFERENCE_BY_KEY = Object.fromEntries(AGE_REFERENCES.map(r => [r.key, 
    ═════════════════════════════════════════════════════════════════════════ */
 const KILDE_LENKER = {
   "ssb:07459": { label: "SSB tabell 07459", url: "https://www.ssb.no/statbank/table/07459" },
+  "ssb:01222": { label: "SSB tabell 01222", url: "https://www.ssb.no/statbank/table/01222" },
   "klass:128": { label: "SSBs sentralitetsinndeling", url: "https://www.ssb.no/klass/klassifikasjoner/128" },
   "ssb:01223": { label: "SSB tabell 01223", url: "https://www.ssb.no/statbank/table/01223" },
   "kostra:12134": { label: "KOSTRA tabell 12134", url: "https://www.ssb.no/statbank/table/12134" },
@@ -2068,7 +2069,7 @@ function renderThemePanel(tema, host) {
           ? tilesHTML(ind, series, state.norm, valueOf)
           : `<p class="empty">${byAge ? "Ingen aldersgrupper valgt." : "Ingen regioner valgt."}</p>`}
       </aside>
-    </div>${tema === "okonomi" ? kostnadsSeksjon() : ""}`;
+    </div>${tema === "okonomi" ? kostnadsSeksjon() + referanseSeksjon() : ""}`;
 
   lineChart(host.querySelector("[data-chart]"), { ind, series, ys, norm: state.norm, valueOf });
 }
@@ -2141,6 +2142,190 @@ function kostnadsSeksjon() {
     ${tabell}
     <div class="source">
       <span>Kilde: ${kildeHTML("kostra:12362")}</span>
+      <span>Hentet: ${hentet("kost_grunnskole")}</span>
+    </div>
+  </section>`;
+}
+
+/* ── Vadsø mot nasjonal referansegruppe (oppsettet i KOSTRA-analysen) ───── */
+/* Navn per funksjonskode, hentet fra SSB tabell 12362. */
+const REF_NAVN = {
+  "FGK1a": "Politisk styring og kontrollvirksomhet, kommune",
+  "FGK1b": "Administrasjon, kommune",
+  "FGK1c": "Fellesutgifter, kommune",
+  "FGK2": "Kultursektoren, kommune",
+  "FGK3": "Plan, byggesak og miljø, kommune",
+  "FGK4": "Næringsforvaltning, kommune",
+  "FGK5": "Samferdsel, kommune",
+  "FGK6a": "Eiendomsforvaltning, kommune",
+  "FGK7": "Barnehage",
+  "FGK8b": "Grunnskole",
+  "FGK9": "Helse- og omsorg",
+  "FGK12": "Sosialsektoren samlet",
+  "FGK13": "Barnevern",
+  "FGK14": "Vann, avløp, renovasjon, avfall (VAR)",
+  "FGK15": "Kirke",
+  "FGK16": "Kommunale boliger",
+  "FGK17": "Brann- og ulykkesvern",
+  "257": "Hjemmetjenester - personellbase knyttet til bofellesskap/samlokaliserte omsorgsboliger",
+  "258": "Hjemmetjenester - ambulerende virksomhet med mer",
+  "241": "Diagnose, behandling, habilitering og rehabilitering",
+  "234": "Aktiviserings- og servicetjenester til eldre og personer med funksjonsnedsettelser mv.",
+  "233": "Annet forebyggende helsearbeid",
+  "256": "Øyeblikkelig hjelp døgntilbud",
+  "261": "Institusjonslokaler",
+  "232": "Helsestasjons- og skolehelsetjeneste",
+  "253": "Helse- og omsorgstjenester i institusjon",
+  "120": "Administrasjon",
+  "130": "Administrasjonslokaler",
+  "121": "Forvaltningsutgifter i eiendomsforvaltningen",
+  "281": "Ytelse til livsopphold",
+  "275": "Introduksjonsordningen",
+  "242": "Råd, veiledning og sosialt forebyggende arbeid",
+  "243": "Tilbud til personer med rusproblemer",
+  "273": "Arbeidsrettede tiltak i kommunal regi",
+  "276": "Kvalifiseringsordningen",
+  "244": "Barnevernstjeneste",
+  "251": "Barnevernstiltak når barnet ikke er plassert av barnevernet",
+  "252": "Barnevernstiltak når barnet er plassert av barnevernet",
+  "202": "Grunnskole",
+  "222": "Skolelokaler",
+  "213": "Voksenopplæring",
+  "215": "Skolefritidstilbud",
+  "223": "Skoleskyss",
+  "201": "Barnehage",
+  "211": "Styrket tilbud til barn i barnehage",
+  "221": "Barnehagelokaler og skyss",
+  "370": "Bibliotek",
+  "380": "Idrett og tilskudd til andres idrettsanlegg",
+  "375": "Muséer",
+  "377": "Kunstformidling",
+  "383": "Kulturskoler",
+  "373": "Kino",
+  "386": "Kommunale kulturbygg",
+  "381": "Kommunale idrettsbygg og idrettsanlegg",
+  "231": "Aktivitetstilbud barn og unge",
+  "385": "Andre kulturaktiviteter og tilskudd til andres kulturbygg",
+  "332": "Kommunale veier",
+  "330": "Samferdsel og transporttiltak",
+  "100": "Politisk styring",
+  "110": "Kontroll og revisjon",
+  "338": "Forebygging av branner og andre ulykker",
+  "339": "Beredskap mot branner og andre ulykker",
+  "301": "Plansaksbehandling",
+  "302": "Byggesaksbehandling, opprettelse og endring av eiendom og eierseksjonering",
+  "303": "Kart og oppmåling",
+  "335": "Rekreasjon i tettsted",
+  "360": "Naturforvaltning og friluftsliv",
+  "365": "Kulturminneforvaltning",
+  "265": "Kommunalt disponerte boliger",
+  "315": "Boligbygging og fysiske bomiljøtiltak",
+  "283": "Bistand til etablering og opprettholdelse av egen bolig m.v.",
+  "340": "Produksjon av vann",
+  "345": "Distribusjon av vann",
+  "350": "Avløpsrensing",
+  "353": "Avløpsnett og innsamling av avløpsvann",
+  "354": "Tømming av slamavskillere, septiktanker o.l. på avløpsanlegg",
+  "355": "Innsamling, gjenvinning og sluttbehandling av husholdningsavfall",
+  "390": "Den norske kirke",
+  "392": "Tilskudd til tros- og livssynssamfunn",
+  "393": "Gravplasser og krematorier",
+  "170": "Årets premieavvik",
+  "171": "Amortisering av tidligere års premieavvik",
+  "172": "Pensjon",
+  "173": "Premiefond",
+  "180": "Diverse fellesutgifter",
+  "320": "Kommunal næringsvirksomhet",
+  "321": "Konsesjonskraft, kraftrettigheter og annen kraft for videresalg",
+  "322": "Produksjon, distribusjon og omsetning av kraft",
+  "325": "Tilrettelegging og bistand for næringslivet",
+  "329": "Landbruksforvaltning og landbruksbasert næringsutvikling"
+};
+/* Hovedkategoriene og underfunksjonene de summerer til. Eiendom (FGK6a)
+   overlapper andre grupper og er ikke med her. */
+const REF_SEKTORER = [
+  { sum: "FGK9", navn: "Helse og omsorg", rader: ["257", "258", "241", "234", "233", "256", "261", "232", "253"] },
+  { sum: "FGK12", navn: "Sosialsektoren (uten barnevern)", rader: ["281", "275", "242", "243", "273", "276"] },
+  { sum: "FGK1b", navn: "Administrasjon", rader: ["120", "130", "121"] },
+  { sum: "FGK13", navn: "Barnevern", rader: ["244", "251", "252"] },
+  { sum: "FGK8b", navn: "Grunnskole", rader: ["202", "222", "213", "215", "223"] },
+  { sum: "FGK7", navn: "Barnehage", rader: ["201", "211", "221"] },
+  { sum: "FGK2", navn: "Kultur", rader: ["370", "380", "375", "377", "383", "373", "386", "381", "231", "385"] },
+  { sum: "FGK5", navn: "Samferdsel", rader: ["332", "330"] },
+  { sum: "FGK1a", navn: "Politisk styring og kontroll", rader: ["100", "110"] },
+  { sum: "FGK17", navn: "Brann- og ulykkesvern", rader: ["338", "339"] },
+  { sum: "FGK3", navn: "Plan, byggesak og miljø", rader: ["301", "302", "303", "335", "360", "365"] },
+  { sum: "FGK16", navn: "Kommunale boliger", rader: ["265", "315", "283"] },
+  { sum: "FGK14", navn: "Vann, avløp og renovasjon (VAR)", rader: ["340", "345", "350", "353", "354", "355"] },
+  { sum: "FGK15", navn: "Kirke", rader: ["390", "392", "393"] },
+  { sum: "FGK1c", navn: "Fellesutgifter", rader: ["170", "171", "172", "173", "180"] },
+  { sum: "FGK4", navn: "Næringsforvaltning", rader: ["320", "321", "322", "325", "329"] },
+];
+/* Referansetall fra datasettet: «kode|år|måling» → verdi. */
+const REF_INDEX = new Map();
+for (const [kode, ar, maaling, verdi] of SSB.okonomi?.referanse ?? []) REF_INDEX.set(`${kode}|${ar}|${maaling}`, verdi);
+
+/** År der referansetall finnes, nyeste først. */
+function refAar() {
+  const ar = [];
+  for (let y = YEAR_MAX; y >= YEAR_MIN; y--) {
+    if (REF_INDEX.has(`_ref|${y}|n`)) ar.push(y);
+  }
+  return ar;
+}
+
+function referanseRad(y, kode, navn, samlet, folk) {
+  const r = (m) => REF_INDEX.get(`${kode}|${y}|${m}`);
+  const v = r("vadso"), g = r("gjsnitt"), md = r("median"), t = r("trim");
+  const avvik = v != null && g != null ? v - g : null;
+  const mill = avvik != null && folk ? avvik * folk / 1e6 : null;
+  const celle = (txt, venstre) => `<td style="text-align:${venstre ? "left" : "right"}">${txt}</td>`;
+  const signert = (x, dec) => (x > 0 ? "+" : "") + nf(x, dec);
+  return `<tr class="${samlet ? "total-row" : ""}">${celle(samlet ? "" : kode, true)}${celle(navn, true)}`
+    + `${celle(nf(v, 0))}${celle(nf(g, 0))}${celle(nf(md, 0))}${celle(nf(t, 0))}`
+    + `${celle(avvik == null ? "–" : signert(Math.round(avvik), 0))}${celle(mill == null ? "–" : signert(mill, 1))}</tr>`;
+}
+
+function referanseSeksjon() {
+  const ar = refAar();
+  if (!ar.length) return "";
+  if (!ar.includes(state.refAr)) state.refAr = ar[0];
+  if (!state.refSektor) state.refSektor = "__oversikt";
+  const y = state.refAr;
+  const n = REF_INDEX.get(`_ref|${y}|n`);
+  const folk = REF_INDEX.get(`_folk|${y}|vadso`);
+  const k = Math.floor(n * 0.1);
+
+  const velger = ar.map(a => `<option value="${a}"${a === y ? " selected" : ""}>${a}</option>`).join("");
+  const sektorvalg = [`<option value="__oversikt"${state.refSektor === "__oversikt" ? " selected" : ""}>Hovedkategorier (oppsummering)</option>`,
+    ...REF_SEKTORER.map(s => `<option value="${s.sum}"${s.sum === state.refSektor ? " selected" : ""}>${s.navn}</option>`)].join("");
+
+  const sektor = REF_SEKTORER.find(s => s.sum === state.refSektor);
+  const radene = sektor
+    ? referanseRad(y, sektor.sum, `${sektor.navn} samlet`, true, folk) + sektor.rader.map(f => referanseRad(y, f, REF_NAVN[f] ?? f, false, folk)).join("")
+    : REF_SEKTORER.map(s => referanseRad(y, s.sum, s.navn, false, folk)).join("") + referanseRad(y, "FGK6a", "Eiendomsforvaltning (overlapper, summeres ikke)", false, folk);
+  const th = (txt, venstre) => `<th style="text-align:${venstre ? "left" : "right"}">${txt}</th>`;
+  const head = `<tr>${th("Kode", true)}${th("Funksjon", true)}${th("Vadsø")}${th("Gj.snitt")}${th("Median")}${th("Trimmet")}${th("Avvik kr")}${th("Avvik mill. kr")}</tr>`;
+
+  return `<section class="card ref-card">
+    <div class="card-head">
+      <h2>Vadsø mot referansegruppe</h2>
+      <span class="unit">kr per innbygger, netto driftsutgifter</span>
+    </div>
+    <p class="desc">Vadsø sammenlignet med ${n} kommuner med 5 000 til under 10 000 innbyggere ved utgangen av 4. kvartal ${y}.
+      Vadsø er holdt utenfor gruppen. Gjennomsnitt og median er uvektede. Trimmert gjennomsnitt fjerner de ${k} høyeste og ${k} laveste verdiene.
+      Positivt avvik betyr høyere netto driftsutgift enn referansen. Avvik i mill. kr er avviket per innbygger ganget med Vadsøs ${nf(folk, 0)} innbyggere.
+      Tallene er ikke korrigert for demografi, utgiftsbehov eller organisering, og de sier ikke direkte noe om besparelsespotensial.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:10px">
+      <label>År <select data-refar aria-label="År">${velger}</select></label>
+      <label>Område <select data-refsektor aria-label="Område">${sektorvalg}</select></label>
+    </div>
+    <div class="table-scroll"><table><thead>${head}</thead><tbody>${radene}</tbody></table></div>
+    <p class="desc" style="margin-top:10px;font-size:12px">Eiendomsforvaltning overlapper andre grupper og skal ikke summeres med dem.
+      Fellesutgifter kan inneholde premieavvik og premiefond. Negative verdier betyr lavere utgift eller høyere nettoinntekt på området.
+      Underfunksjoner som ikke finnes for alle år i SSB-tabellen, vises med «–».</p>
+    <div class="source">
+      <span>Kilde: ${kildeHTML("kostra:12362")} · ${kildeHTML("ssb:01222")}</span>
       <span>Hentet: ${hentet("kost_grunnskole")}</span>
     </div>
   </section>`;
@@ -3719,6 +3904,8 @@ document.addEventListener("change", ev => {
     render();
   }
   else if (s.dataset.kostar !== undefined) { state.kostAr = +s.value; render(); }
+  else if (s.dataset.refar !== undefined) { state.refAr = +s.value; render(); }
+  else if (s.dataset.refsektor !== undefined) { state.refSektor = s.value; render(); }
   else if (s.dataset.indpicker) { state.ind[s.dataset.indpicker] = s.value; render(); }
   else if (s.dataset.valgregion !== undefined) { state.valgRegion = s.value; render(); }
   else if (s.dataset.hemiyear !== undefined) { state.hemiYear = +s.value; render(); }

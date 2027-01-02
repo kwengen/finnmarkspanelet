@@ -21,6 +21,7 @@
  *    vilkårlig fremtidig indikator.
  */
 import { ANTALL_KOMMUNER, REGIONNAVN } from './regioner'
+import { REFERANSE_N_MAKS, REFERANSE_N_MIN } from './referanse'
 import type { Datasett, Faktarad } from './types'
 import { KONTRAKT_VERSJON } from './types'
 
@@ -71,6 +72,7 @@ const MAKS_ENDRING_ETT_AR = 0.25
 const MAKS_ENDRING_MOT_FORRIGE = 0.1
 
 const VALGTYPER = new Set(['kommune', 'storting', 'fylkesting'])
+const REFERANSE_MAALINGER = new Set(['vadso', 'gjsnitt', 'median', 'trim', 'n'])
 /** Mandater fordeles på fylkesnivå — kommunestyrevalg har ingen mandatrader. */
 const MANDAT_VALGTYPER = new Set(['storting', 'fylkesting'])
 
@@ -114,6 +116,27 @@ export function valider(ny: Datasett, forrige?: Datasett | null): Validering {
     if (!REGIONNAVN[region]) { feil.push(`Strukturrad ${i} har ukjent region «${region}».`); break }
     if (kjonn !== 'm' && kjonn !== 'k') { feil.push(`Strukturrad ${i} har ugyldig kjønn «${kjonn}».`); break }
     if (!erHeltall(antall) || antall < 0) { feil.push(`Strukturrad ${i} har ugyldig antall ${antall}.`); break }
+  }
+
+  /* Nasjonal referansegruppe: [kode, år, måling, verdi]. Grensene under er
+     rimelighetskontroll, ikke en kopi av uttrekket: gruppen skal være rundt 70
+     kommuner, og Vadsø skal ha rundt 5 800 innbyggere. Ligger tallene utenfor,
+     er det sannsynligvis en feil i folketall eller kommunekoder. */
+  for (const [i, rad] of (ny.referanse ?? []).entries()) {
+    if (!Array.isArray(rad) || rad.length !== 4) { feil.push(`Referanserad ${i} har feil form.`); break }
+    const [kode, ar, maaling, verdi] = rad
+    if (typeof kode !== 'string' || !erHeltall(ar) || !erHeltall(verdi) || !REFERANSE_MAALINGER.has(maaling)) {
+      feil.push(`Referanserad ${i} (${kode} ${ar} ${maaling}) har ugyldige verdier.`); break
+    }
+  }
+  for (const rad of ny.referanse ?? []) {
+    const [kode, ar, maaling, verdi] = rad
+    if (kode === '_ref' && maaling === 'n' && (verdi < REFERANSE_N_MIN || verdi > REFERANSE_N_MAKS)) {
+      feil.push(`Referansegruppen for ${ar} har ${verdi} kommuner, utenfor ${REFERANSE_N_MIN}–${REFERANSE_N_MAKS}.`)
+    }
+    if (kode === '_folk' && maaling === 'vadso' && (verdi < 4_000 || verdi > 8_000)) {
+      feil.push(`Vadsøs folketall ${ar} er ${verdi}, utenfor 4 000–8 000.`)
+    }
   }
 
   for (const [i, rad] of (ny.resultater ?? []).entries()) {
