@@ -2069,7 +2069,8 @@ function tableHTML(ind, series, ys, norm, valueOf) {
   const head = `<tr><th>Region</th>${ys.map(y => `<th>${y}</th>`).join("")}<th>Kilde</th></tr>`;
   const body = series.map(s => {
     const cells = ys.map(y => `<td>${fmt(getV(s.key, y), ind, norm)}</td>`).join("");
-    const nm = s.total ? `Finnmark samlet`
+    const nm = s.key === "ageSum" ? `${s.navn} · ${sumRegions().label}`
+      : s.total ? `Finnmark samlet`
       : REGION_BY_KEY[s.key]
         ? `${REGION_BY_KEY[s.key].navn} <span class="sami">${REGION_BY_KEY[s.key].sami}</span>`
         : s.navn;
