@@ -873,7 +873,6 @@ details.tableview[open] > summary::before { content: "▾"; }
   Henter tall fra SSB …
 </div>
 
-<script src="/finnmark/strategikonferanse-data.js"></script>
 <script>
 "use strict";
 
@@ -1071,14 +1070,10 @@ async function hentLiveSSB(temaer = SSB_TEMAER) {
   return { ut, feilPerTema };
 }
 
-/* Kommuneøkonomi-fanen var tidligere skjult for besøkende uten innlogging i
-   TinkrFlows. Den skjulingen var kosmetikk: /api/ssb/[tema] har ingen
-   autorisasjon, så de samme tallene lå åpent på /api/ssb/okonomi uansett.
-   Dette nettstedet har ingen innlogging i det hele tatt, så fanen vises nå
-   til alle — den later ikke lenger som den er en tilgangskontroll.
-
-   Skal fanen bort, sett denne til false. Da forsvinner både fanen og
-   hentingen av temaet, for alle. */
+/* Kommuneøkonomi-fanen vises for alle innloggede brukere. Hele siden krever
+   innlogging (proxy.ts), så fanen er ikke skjult for uinnloggede her — den er
+   ikke en tilgangskontroll. Skal fanen bort, sett denne til false. Da forsvinner
+   både fanen og hentingen av temaet, for alle. */
 const VIS_KOMMUNEOKONOMI = true;
 
 /* Selve programmet pakkes i en async-start fordi vi må VENTE på nettverket

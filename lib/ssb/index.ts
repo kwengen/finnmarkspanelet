@@ -14,7 +14,7 @@
  *                             gang. Brukt av adminpanelets «Hent alle nå».
  *   oppdaterDatasett()      — tvinger ALLE kilder i ett tema til å hentes på
  *                             nytt, uansett status. Brukt av /api/ssb/refresh
- *                             (manuelt, cron-hemmelighet).
+ *                             (manuelt, superadministrator-sesjon).
  *   tvingKilde()            — tvinger ÉN kilde til å hentes på nytt.
  *
  * Kildene hentes og lagres uavhengig av hverandre (se lib/ssb/kilder.ts).
