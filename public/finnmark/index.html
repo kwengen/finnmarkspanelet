@@ -4147,9 +4147,16 @@ const SAM_UNDER = [
   { ind: "kost_f392", kode: "392", kort: "Tilskudd til tros- og livssynssamfunn", gruppe: "Plan, næring, samferdsel, kultur og øvrig" },
   { ind: "kost_f393", kode: "393", kort: "Gravplasser og krematorier", gruppe: "Plan, næring, samferdsel, kultur og øvrig" }
 ];
-/* Underkategorier per hovedområde. Kun det som er dokumentert i SSBs arbeidsgruppemandat (2023):
-   barnehage og grunnskole. Øvrige hovedområder har ingen underkategorier ennå. */
-const SAM_UNDER_OMRADE = { kost_barnehage: ["201", "211", "221"], kost_grunnskole: ["202", "213", "215", "222", "223"] };
+/* Underkategorier per hovedområde. Barnehage og grunnskole følger SSBs arbeidsgruppemandat (2023).
+   Helse, sosial og barnevern følger forslaget i KOSTRA-funksjonsbeskrivelsene (KS, regjeringens veileder,
+   hatoanalyse.no). Koder som ikke er avklart (231, 261, 265, 290) ligger ikke under noe hovedområde ennå. */
+const SAM_UNDER_OMRADE = {
+  kost_barnehage: ["201", "211", "221"],
+  kost_grunnskole: ["202", "213", "215", "222", "223"],
+  kost_helse: ["232", "233", "234", "241", "253", "254", "255", "256", "257", "258"],
+  kost_sosial: ["242", "243", "273", "275", "276", "281", "283", "285"],
+  kost_barnevern: ["244", "251", "252"],
+};
 const SAM_UNDER_HOVED = SAM_UNDER.map(u => {
   const omrade = Object.keys(SAM_UNDER_OMRADE).find(o => SAM_UNDER_OMRADE[o].includes(u.kode)) ?? null;
   return { ...u, omrade, gruppe: omrade ? KOST_KOLONNER.find(k => k.ind === omrade).kort : u.gruppe };
