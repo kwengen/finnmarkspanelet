@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         status: svar?.status ?? 'ikke_hentet',
         hentet: svar?.datasett.hentet ?? null,
         rader: svar
-          ? svar.datasett.fakta.length + (svar.datasett.befolkning?.length ?? 0) + (svar.datasett.resultater?.length ?? 0)
+          ? svar.datasett.fakta.length + (svar.datasett.befolkning?.length ?? 0) + (svar.datasett.resultater?.length ?? 0) + (svar.datasett.kommunetall?.length ?? 0)
           : 0,
         advarsler: svar?.datasett.advarsler?.length ?? 0,
         feil: svar?.feil,

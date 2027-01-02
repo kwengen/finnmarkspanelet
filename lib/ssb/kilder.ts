@@ -23,10 +23,11 @@ import {
 } from './naering'
 import { hentKildeHoved, hentKildeDisposisjonsfond, hentKildeNokkeltall, hentKildeTjenesteomrader } from './okonomi'
 import { hentKildeReferanse } from './referanse'
+import { hentKildeNasjonalKost, hentKildeNasjonalNokkel } from './nasjonal'
 import { hentKildeKommunestyre } from './valg'
 import { hentKildeFylkestingsvalg, hentKildeStortingsvalg } from './valgresultat'
 import type { Kommune } from './regioner'
-import type { Datasett, Faktarad, Mandatrad, Referanserad, Sammenligningsrad, Strukturrad, Tema, Valgrad } from './types'
+import type { Datasett, Faktarad, Kommuneverdi, Mandatrad, Referanserad, Sammenligningsrad, Strukturrad, Tema, Valgrad } from './types'
 import { KONTRAKT_VERSJON } from './types'
 
 /** Én kildes eget bidrag til et tema — det som faktisk hurtigbufres. */
@@ -40,6 +41,7 @@ export interface KildePayload {
   aldersbaand?: string[]
   kodebruk?: Record<string, Record<number, string[]>>
   referanse?: Referanserad[]
+  kommunetall?: Kommuneverdi[]
   advarsler: string[]
 }
 
@@ -85,6 +87,8 @@ export const KILDE_REGISTRY: KildeDef[] = [
   { id: 'okonomi:12137', tema: 'okonomi', navn: 'Netto lånegjeld per innbygger', kilde: 'kostra:12137', hent: hentKildeNokkeltall },
   { id: 'okonomi:12362', tema: 'okonomi', navn: 'Kostnad per innbygger etter tjenesteområde', kilde: 'kostra:12362', hent: hentKildeTjenesteomrader },
   { id: 'okonomi:referanse', tema: 'okonomi', navn: 'Nasjonal referansegruppe (5 000–10 000 innbyggere)', kilde: 'kostra:12362 · ssb:01222', hent: hentKildeReferanse },
+  { id: 'nasjonal:nokkel', tema: 'nasjonal', navn: 'Nasjonale nøkkeltall og folketall (alle kommuner)', kilde: 'kostra:12134 · 12143 · 12137 · ssb:01222', hent: hentKildeNasjonalNokkel },
+  { id: 'nasjonal:kost', tema: 'nasjonal', navn: 'Nasjonal kostnad per innbygger (alle kommuner)', kilde: 'kostra:12362', hent: hentKildeNasjonalKost },
   { id: 'valg:01180', tema: 'valg', navn: 'Kommunestyrevalg', kilde: 'ssb:01180', hent: hentKildeKommunestyre },
   { id: 'valg:valgresultat', tema: 'valg', navn: 'Stortingsvalg', kilde: 'valgresultat.no', hent: hentKildeStortingsvalg },
   { id: 'valg:fylkesting', tema: 'valg', navn: 'Fylkestingsvalg', kilde: 'valgresultat.no', hent: hentKildeFylkestingsvalg },
@@ -110,6 +114,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
   const resultater: Valgrad[] = []
   const mandater: Mandatrad[] = []
   const referanse: Referanserad[] = []
+  const kommunetall: Kommuneverdi[] = []
   const advarsler: string[] = []
   const aldersbaand = new Set<string>()
   const kodebruk: Record<string, Record<number, string[]>> = {}
@@ -124,6 +129,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
     if (p.resultater) resultater.push(...p.resultater)
     if (p.mandater) mandater.push(...p.mandater)
     if (p.referanse) referanse.push(...p.referanse)
+    if (p.kommunetall) kommunetall.push(...p.kommunetall)
     if (p.advarsler) advarsler.push(...p.advarsler)
     if (p.aldersbaand) p.aldersbaand.forEach((b) => aldersbaand.add(b))
     if (p.kodebruk) {
@@ -152,6 +158,7 @@ export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
     ...(resultater.length ? { resultater } : {}),
     ...(mandater.length ? { mandater } : {}),
     ...(referanse.length ? { referanse } : {}),
+    ...(kommunetall.length ? { kommunetall } : {}),
     kodebruk,
     advarsler,
   }

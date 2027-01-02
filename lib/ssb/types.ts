@@ -20,7 +20,11 @@ export type Referanserad = [string, number, 'vadso' | 'gjsnitt' | 'median' | 'tr
 /** Økes bare ved brytende endringer i radformatet. Klienten sjekker den. */
 export const KONTRAKT_VERSJON = 1
 
-export type Tema = 'befolkning' | 'naering' | 'okonomi' | 'valg'
+/** Nasjonale kommunetall (alle kommuner), brukt til størrelsesgrupper. Eget tema, så det ikke lastes på hvert sidebesøk. */
+export type Tema = 'befolkning' | 'naering' | 'okonomi' | 'valg' | 'nasjonal'
+
+/** [kommunekode, år, indikator, verdi] — alle kommuner, ikke bare Finnmark. */
+export type Kommuneverdi = [string, number, string, number]
 
 /** [region, år, indikator, verdi] — indikator må finnes i panelets IND-register. */
 export type Faktarad = [string, number, string, number]
@@ -58,6 +62,7 @@ export interface Datasett {
   resultater?: Valgrad[]
   mandater?: Mandatrad[]
   referanse?: Referanserad[]
+  kommunetall?: Kommuneverdi[]
   /** region → år → kommunekodene tallene faktisk ble hentet under. */
   kodebruk: Record<string, Record<number, string[]>>
   /** Ting som gikk bra nok til å fortsette, men som noen bør se på. */
