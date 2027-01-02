@@ -4295,8 +4295,25 @@ function samDropdown(id, etikett, valg, attr, ekstra = "") {
   </details>`;
 }
 
+/* Underfunksjoner hentes først når de er valgt i sammenligningen, én gang per kode. */
+state.okUnder = state.okUnder || {};
+function okSikreUnderfunksjoner() {
+  const koder = samKater().filter(i => SAM_UNDER.some(u => u.ind === i)).map(i => i.slice(6)).filter(k => !state.okUnder[k]);
+  if (!koder.length) return;
+  koder.forEach(k => state.okUnder[k] = "laster");
+  fetchWithTimeout(`/api/ssb/funksjon?koder=${koder.join(",")}`, { cache: "no-store" }, 60000)
+    .then(async res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+    .then(svar => {
+      for (const [kode, ar, ind, verdi] of svar.datasett.kommunetall) OK_NASJONAL_INDEX.set(`${kode}|${ar}|${ind}`, verdi);
+      (svar.mangler ?? []).forEach(k => state.okUnder[k] = "mangler");
+      koder.filter(k => !(svar.mangler ?? []).includes(k)).forEach(k => state.okUnder[k] = "klar");
+      render();
+    })
+    .catch(() => { koder.forEach(k => state.okUnder[k] = "feil"); render(); });
+}
 function okSamHtml(ar) {
   if (!OK_NASJONAL_INDEX) return okLasterHtml();
+  okSikreUnderfunksjoner();
   const s = state.okSam;
   const { r, folk, grupper } = samRader(ar);
   const kater = samKater();

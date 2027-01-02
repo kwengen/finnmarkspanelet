@@ -23,7 +23,8 @@ import {
 } from './naering'
 import { hentKildeHoved, hentKildeDisposisjonsfond, hentKildeNokkeltall, hentKildeTjenesteomrader } from './okonomi'
 import { hentKildeReferanse } from './referanse'
-import { hentKildeNasjonalKost, hentKildeNasjonalNokkel } from './nasjonal'
+import { hentKildeNasjonalKost, hentKildeNasjonalNokkel, lagHentUnderfunksjon, UNDERFUNKSJON_PREFIKS } from './nasjonal'
+import { UNDERFUNKSJONER } from './underfunksjoner'
 import { hentKildeKommunestyre } from './valg'
 import { hentKildeFylkestingsvalg, hentKildeStortingsvalg } from './valgresultat'
 import type { Kommune } from './regioner'
@@ -73,9 +74,15 @@ export interface KildeDef {
   navn: string
   kilde: string
   hent: (ctx: KildeContext) => Promise<KildePayload>
+  /**
+   * true: kildens rader lagres bare i sin egen rad og tas ikke med i temaets
+   * sammensatte datasett. Brukes for store kilder som leses enkeltvis, slik at
+   * en visning ikke må laste alle rader for hele temaet.
+   */
+  egenLagring?: boolean
 }
 
-export const KILDE_REGISTRY: KildeDef[] = [
+const HOVEDKILDER: KildeDef[] = [
   { id: 'befolkning:07459', tema: 'befolkning', navn: 'Befolkning etter kjønn og alder', kilde: 'ssb:07459', hent: hentKildeStruktur },
   { id: 'befolkning:11805', tema: 'befolkning', navn: 'Norge og sentralitetsgruppe 1–6', kilde: 'ssb:07459 · klass:128', hent: hentKildeSammenligninger },
   { id: 'befolkning:01223', tema: 'befolkning', navn: 'Fødselsoverskudd og nettoflytting', kilde: 'ssb:01223', hent: hentKildeEndringer },
@@ -95,6 +102,18 @@ export const KILDE_REGISTRY: KildeDef[] = [
   { id: 'valg:fylkesting', tema: 'valg', navn: 'Fylkestingsvalg', kilde: 'valgresultat.no', hent: hentKildeFylkestingsvalg },
 ]
 
+/** Én kilde per underfunksjon (kostnad per innbygger), lagret for seg. */
+const UNDERFUNKSJONSKILDER: KildeDef[] = UNDERFUNKSJONER.map((u) => ({
+  id: `${UNDERFUNKSJON_PREFIKS}${u.funksjon}`,
+  tema: 'nasjonal' as const,
+  navn: `Kostnad per innbygger · ${u.funksjon} ${u.navn}`,
+  kilde: 'kostra:12362',
+  hent: lagHentUnderfunksjon(u.funksjon),
+  egenLagring: true,
+}))
+
+export const KILDE_REGISTRY: KildeDef[] = [...HOVEDKILDER, ...UNDERFUNKSJONSKILDER]
+
 export const finnKildeDef = (id: string): KildeDef | undefined => KILDE_REGISTRY.find((k) => k.id === id)
 
 /**
@@ -107,7 +126,10 @@ export const finnKildeDef = (id: string): KildeDef | undefined => KILDE_REGISTRY
  * aldri ferskere enn den minst ferske ingrediensen.
  */
 export function settSammenDatasett(tema: Tema, rader: KildeRad[]): Datasett {
-  const relevante = rader.filter((r): r is KildeRad & { payload: KildePayload } => r.tema === tema && r.payload !== null)
+  const relevante = rader.filter(
+    (r): r is KildeRad & { payload: KildePayload } =>
+      r.tema === tema && r.payload !== null && !finnKildeDef(r.id)?.egenLagring
+  )
 
   const fakta: Faktarad[] = []
   const befolkning: Strukturrad[] = []
