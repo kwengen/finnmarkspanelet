@@ -329,7 +329,6 @@ main { padding: 18px 20px 56px; display: grid; gap: 16px; }
 /* ── Chart ──────────────────────────────────────────────────────────────── */
 .chart-wrap { position: relative; }
 svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
-svg.chart.linje-chart { max-width: 760px; }
 .agesum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; margin: 2px 0 12px; }
 .agesum em { color: var(--ink-2, #6b6357); font-style: normal; }
 /* Oversikt som dashboard (alternativ B): lys flate, kortrutenett og tydelige tall. */
@@ -397,7 +396,7 @@ svg.chart.linje-chart { max-width: 760px; }
 .sam-panel-hode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .sam-panel-hode h3 { margin: 0; font-size: 17px; letter-spacing: -.005em; }
 .sam-panel-hode > span { font: 12px var(--mono); color: var(--ink-2, #5b5053); }
-.sam-svg { margin: 4px 0 12px; width: 100%; max-width: 780px; height: auto; display: block; }
+.sam-svg { margin: 4px 0 12px; width: 100%; height: auto; display: block; }
 .sam-svg .sam-stolpe rect { stroke: var(--surface, #fff); stroke-width: 1; }
 svg.chart.sam-svg text { font-family: inherit; }
 .sam-svg .sam-lbl { font-size: 13px; fill: var(--ink, #191113); }
@@ -1747,7 +1746,7 @@ function lineChart(container, { ind, series, ys, norm, valueOf, markerShape }) {
     return;
   }
 
-  const W = 760, H = 300, ml = 58, mr = series.some(s => s.comparison) ? 168 : 112, mt = 12, mb = 30;
+  const W = diagramBredde((container.clientWidth || 760) - 8), H = 300, ml = 58, mr = series.some(s => s.comparison) ? 168 : 112, mt = 12, mb = 30;
   const iw = W - ml - mr, ih = H - mt - mb;
 
   const data = series.map(s => ({
@@ -1764,7 +1763,7 @@ function lineChart(container, { ind, series, ys, norm, valueOf, markerShape }) {
   const X = y => ml + (ys.length === 1 ? iw / 2 : (y - ys[0]) / (ys[ys.length - 1] - ys[0]) * iw);
   const Y = v => mt + ih - (v - y0) / (y1 - y0) * ih;
 
-  const svg = el("svg", { class: "chart linje-chart", viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const svg = el("svg", { class: "chart linje-chart", style: `width:${W}px;max-width:100%`, viewBox: `0 0 ${W} ${H}`, role: "img" });
   svg.appendChild(el("title")).textContent =
     `${IND[ind].navn} ${state.from}–${state.to} for ${data.map(d => d.navn).join(", ")}`;
 
@@ -4298,13 +4297,20 @@ function samRekkefolge(inds) {
 }
 /* Søylediagram: én rad per kategori. Gruppene ligger oppå hverandre med 70 % overlapp,
    og verdiene står i egne kolonner til høyre, én kolonne per gruppe. */
+/* Bredden i piksler for søylediagrammet: kortets faktiske bredde, begrenset til et fornuftig intervall. */
+function diagramBredde(kortBredde) {
+  // Ikke bredere enn det som er synlig på skjermen (sidefelt og marger trekkes fra), så skriften ikke skaleres opp.
+  const synlig = Math.min(kortBredde || 760, window.innerWidth - 240);
+  return Math.round(Math.min(1700, Math.max(600, synlig)));
+}
+
 function samStolpeSvg(grupper) {
   const flere = grupper.length > 1;
   const alle = grupper.flatMap(g => g.rader.filter(x => x.mill != null));
   if (!alle.length) return `<p class="empty">Ingen tall for valgt år.</p>`;
   const rekke = samRekkefolge([...new Set(alle.map(x => x.ind))]);
   const n = grupper.length;
-  const W = 760, navnW = 230, verdiW = 84;
+  const W = diagramBredde((document.querySelector(".sam-panel")?.clientWidth ?? 800) - 48), navnW = 230, verdiW = 84;
   const verdiStart = W - n * verdiW;
   const sporX0 = navnW + 12, sporX1 = verdiStart - 14;
   const midX = (sporX0 + sporX1) / 2, halv = (sporX1 - sporX0) / 2 - 4;
@@ -4344,7 +4350,7 @@ function samStolpeSvg(grupper) {
     ? `<g class="sam-forklar">${grupper.map((g, gi) => `<rect x="${sporX0 + gi * 170}" y="8" width="12" height="12" rx="3" fill="${SAM_GRUPPE_FARGE[gi % SAM_GRUPPE_FARGE.length]}"/><text x="${sporX0 + 18 + gi * 170}" y="18" class="sam-forklar-tekst">${escapeHTML(g.navn)}</text>`).join("")}</g>`
     : "";
   const H = y + 4;
-  return `<svg class="chart sam-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Avvik per område i millioner kroner">
+  return `<svg class="chart sam-svg" style="width:${W}px;max-width:100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Avvik per område i millioner kroner">
     ${forklaring}<line x1="${midX}" x2="${midX}" y1="${top - 6}" y2="${H}" class="sam-akse"/>${deler.join("")}</svg>`;
 }
 
