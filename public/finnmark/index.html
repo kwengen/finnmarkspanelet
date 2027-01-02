@@ -370,6 +370,13 @@ svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
 .sam-grupper legend { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); padding: 0; margin-bottom: 4px; }
 .sam-grupper .sam-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .sam-omrade-rutenett { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin-bottom: 8px; }
+.sam-dd { position: relative; min-width: 240px; }
+.sam-dd > summary { list-style: none; cursor: pointer; display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line, #d9cfd1); border-radius: 10px; background: var(--surface, #fff); font-size: 14px; }
+.sam-dd > summary::-webkit-details-marker { display: none; }
+.sam-dd-etikett { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2, #5b5053); }
+.sam-dd-verdi { margin-left: auto; font-weight: 500; color: var(--ink-2, #5b5053); }
+.sam-dd-panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 280px; max-height: 380px; overflow: auto; background: var(--surface, #fff); border: 1px solid var(--line, #d9cfd1); border-radius: 12px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(20, 20, 30, .15); display: grid; gap: 8px; }
+.sam-dd-panel .sam-chk { display: flex; gap: 8px; align-items: center; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .sam-verktoy select:focus, .sam-velger select:focus { outline: 2px solid var(--accent, #e8112d); outline-offset: 1px; }
 .sam-kort { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .sam-kpi { background: var(--surface, #fff); border: 1px solid var(--line, #eadfe0); border-radius: 14px; padding: 16px 18px; display: grid; gap: 4px; box-shadow: 0 1px 2px rgba(25,17,19,.04); }
@@ -4179,11 +4186,26 @@ function samStolpeSvg(grupper) {
     <line x1="${midX}" x2="${midX}" y1="0" y2="${H}" class="sam-akse"/>${deler}</svg>`;
 }
 
+/* Nedtrekk med avkrysning. Åpne menyer huskes, slik at de ikke lukkes når siden tegnes på nytt. */
+const samAapneDD = new Set();
+document.addEventListener("toggle", e => {
+  const d = e.target;
+  if (d instanceof HTMLDetailsElement && d.dataset.dd) { d.open ? samAapneDD.add(d.dataset.dd) : samAapneDD.delete(d.dataset.dd); }
+}, true);
+function samDropdown(id, etikett, valg, attr, ekstra = "") {
+  const antall = valg.filter(v => v.on).length;
+  return `<details class="sam-dd" data-dd="${id}"${samAapneDD.has(id) ? " open" : ""}>
+    <summary><span class="sam-dd-etikett">${etikett}</span><span class="sam-dd-verdi">${antall} valgt</span></summary>
+    <div class="sam-dd-panel">${ekstra}${valg.map(v => `<label class="sam-chk" title="${escapeHTML(v.title ?? "")}"><input type="checkbox" ${attr}="${v.id}"${v.on ? " checked" : ""}> ${escapeHTML(v.navn)}</label>`).join("")}</div>
+  </details>`;
+}
+
 function okSamHtml(ar) {
   if (!OK_NASJONAL_INDEX) return okLasterHtml();
   const s = state.okSam;
   const { r, folk, grupper } = samRader(ar);
   const kater = samKater();
+  const valgte = samValgteGrupper();
   const valgteOmrader = KOST_KOLONNER.filter(k => kater.includes(k.ind));
   const vist = grupper.map(g => ({ ...g, rader: g.rader.filter(x => kater.includes(x.ind)) }));
   const gruppeTittel = grupper.map(g => g.navn.charAt(0).toLowerCase() + g.navn.slice(1)).join(" og ");
@@ -4197,7 +4219,6 @@ function okSamHtml(ar) {
     ? `<article class="sam-kpi"><span>Sammenligningsgruppe</span><strong>${grupper[0].kommuner.length} kommuner</strong><em>${escapeHTML(statNavn)}</em></article>`
     : `<article class="sam-kpi"><span>Sammenligningsgrupper</span><strong>${grupper.length} grupper</strong><em>${escapeHTML(antallKommuner)}</em></article>`;
   const hode = grupper.flatMap(g => [`<th class="num">${escapeHTML(g.navn)} kr/innb.</th>`, `<th class="num">Avvik kr/innb.</th>`, `<th class="num">Avvik mill. kr</th>`]).join("");
-  const omradeValg = KOST_KOLONNER.map(k => `<label class="sam-chk"><input type="checkbox" data-sam-kater="${k.ind}"${kater.includes(k.ind) ? " checked" : ""}> ${escapeHTML(k.kort)}</label>`).join("");
   return `<div class="sam">
     <header class="sam-hode">
       <div class="sam-hode-tekst">
@@ -4207,9 +4228,8 @@ function okSamHtml(ar) {
       </div>
       <div class="sam-verktoy" role="group" aria-label="Valg for sammenligning">
         <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === s.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
-        <fieldset class="sam-grupper"><legend>Sammenlign med</legend>
-          ${SAM_GRUPPER.map(g => `<label class="sam-chk" title="${SAM_DEF[g.id] ?? ""}"><input type="checkbox" data-sam-gruppe="${g.id}"${samValgteGrupper().includes(g.id) ? " checked" : ""}> ${escapeHTML(g.navn)}</label>`).join("")}
-        </fieldset>
+        ${samDropdown("gruppe", "Sammenlign med", SAM_GRUPPER.map(g => ({ id: g.id, navn: g.navn, title: SAM_DEF[g.id] ?? "", on: valgte.includes(g.id) })), "data-sam-gruppe")}
+        ${samDropdown("omrade", "Tjenesteområder", KOST_KOLONNER.map(k => ({ id: k.ind, navn: k.kort, on: kater.includes(k.ind) })), "data-sam-kater", `<button type="button" class="ok-lenke" data-sam-kat-alle="1">Velg alle</button>`)}
         <label title="${SAM_DEF[s.stat] ?? ""}">Statistikk <select data-sam="stat">${SAM_STATISTIKK.map(g => `<option value="${g.id}" title="${SAM_DEF[g.id] ?? ""}"${g.id === s.stat ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
         <label>År <select data-sam-ar>${okValgHtml(okAarListe(true), ar)}</select></label>
       </div>
@@ -4232,10 +4252,6 @@ function okSamHtml(ar) {
     </section>
     <section class="sam-panel">
       <div class="sam-panel-hode"><h3>Utvikling</h3><span>kr per innbygger</span></div>
-      <fieldset class="sam-grupper sam-omrader"><legend>Tjenesteområder</legend>
-        <div class="sam-omrade-rutenett">${omradeValg}</div>
-        <button type="button" class="ok-lenke" data-sam-kat-alle="1">Velg alle</button>
-      </fieldset>
       <div data-sam-linje></div>
       <p class="sam-fot">${samKater().length > 4 ? "Viser de fire første av de valgte områdene." : "Viser de valgte områdene."} Heltrukne linjer er ${escapeHTML(r.navn)}, stiplede er ${escapeHTML(samGruppeNavn(samValgteGrupper()[0]).toLowerCase())}.</p>
     </section>
