@@ -402,7 +402,7 @@ svg.chart.sam-svg text { font-family: inherit; }
 .sam-svg .sam-lbl { font-size: 13px; fill: var(--ink, #191113); }
 .sam-svg .sam-barn { font-size: 11.5px; fill: var(--ink-2, #5b5053); }
 .sam-svg .sam-liten { font-size: 10px; }
-.sam-svg .sam-graf { fill: none; stroke: var(--axis, #9b9092); stroke-width: 1; }
+.sam-svg .sam-graf { fill: none; stroke: var(--line, #d9cfd1); stroke-width: 1; }
 .sam-svg .sam-forklar-tekst { font-size: 12px; fill: var(--ink-2, #5b5053); }
 .sam-tab-barn { font-size: 12.5px; color: var(--ink-2, #5b5053); padding-left: 16px; }
 .sam-tab-barn::before { content: "└ "; color: var(--axis, #9b9092); }
@@ -4228,7 +4228,7 @@ function samTrim(v) { const t = [...v].sort((a, b) => a - b), k = Math.floor(t.l
 function samStatVerdi(v, stat) { if (!v.length) return null; return stat === "median" ? samMedian(v) : stat === "trim" ? samTrim(v) : samMiddel(v); }
 function samKvartil(sortert, p) { const h = (sortert.length - 1) * p, lo = Math.floor(h); return sortert[lo] + (h - lo) * (sortert[Math.min(lo + 1, sortert.length - 1)] - sortert[lo]); }
 function samKommune() { return REGION_BY_KEY[state.okSam.kommune] || REGIONS[0]; }
-const SAM_GRUPPE_FARGE = ["#6b6357", "#2f6fb0", "#1f7a4d", "#8a4fb0", "#d9692b", "#0f766e", "#b45309"];
+const SAM_GRUPPE_FARGE = ["#2f5d7c", "#d4a373", "#7a9e87", "#a47c9c", "#c98b6b", "#5c7a99", "#9a8c6c"];
 const AREA_FARGE = ["#e8112d", "#2f6fb0", "#1f7a4d", "#d9692b"];
 function samGruppeNavn(id) {
   return id === "samme" ? "Samme størrelse" : id === "finnmark" ? "Øvrige Finnmark" : id === "alle" ? "Alle i landet"
@@ -4295,22 +4295,27 @@ function samRekkefolge(inds) {
   }
   return ut;
 }
+/* Søylediagram: én rad per kategori. Gruppene ligger oppå hverandre med 70 % overlapp,
+   og verdiene står i egne kolonner til høyre, én kolonne per gruppe. */
 function samStolpeSvg(grupper) {
   const flere = grupper.length > 1;
   const alle = grupper.flatMap(g => g.rader.filter(x => x.mill != null));
   if (!alle.length) return `<p class="empty">Ingen tall for valgt år.</p>`;
   const rekke = samRekkefolge([...new Set(alle.map(x => x.ind))]);
-  const W = 760, navnW = 240;
-  const top = flere ? 30 : 8;
-  const halv = (W - navnW - 10 - 170) / 2, midX = navnW + 10 + halv;
+  const n = grupper.length;
+  const W = 760, navnW = 230, verdiW = 84;
+  const verdiStart = W - n * verdiW;
+  const sporX0 = navnW + 12, sporX1 = verdiStart - 14;
+  const midX = (sporX0 + sporX1) / 2, halv = (sporX1 - sporX0) / 2 - 4;
+  const top = 34;
   const maks = Math.max(...alle.map(x => Math.abs(x.mill)), 0.01);
   const midtY = {};
   let y = top;
   const deler = [];
   for (const k of rekke) {
-    const rader = grupper.map((g, gi) => ({ gi, x: g.rader.find(r => r.ind === k.ind) }))
-      .filter(o => o.x && o.x.mill != null);
-    const bh = k.barn ? 7 : 12, steg = k.barn ? 9 : 10;
+    const rader = grupper.map((g, gi) => ({ gi, x: g.rader.find(r => r.ind === k.ind) })).filter(o => o.x && o.x.mill != null);
+    const bh = k.barn ? 8 : 14;
+    const steg = bh * 0.3; // 70 % overlapp: hver søyle dekker 70 % av den over
     const h = bh + Math.max(0, rader.length - 1) * steg;
     const mid = y + h / 2;
     midtY[k.ind] = mid;
@@ -4321,20 +4326,25 @@ function samStolpeSvg(grupper) {
       ? `<path class="sam-graf" d="M 6 ${midtY[k.forelder] + 7} V ${mid} H 16"/>` : "";
     const stolper = rader.map((o, j) => {
       const yb = y + j * steg, w = Math.max(2, Math.abs(o.x.mill) / maks * halv);
-      const opp = o.x.mill >= 0, xb = opp ? midX : midX - w, farge = SAM_GRUPPE_FARGE[o.gi % SAM_GRUPPE_FARGE.length];
-      const liten = k.barn ? " sam-liten" : "";
-      return `<rect x="${xb}" y="${yb}" width="${w}" height="${bh}" rx="3" fill="${farge}"/>
-        <text x="${opp ? midX + w + 6 : midX - w - 6}" y="${yb + bh / 2 + 4}" text-anchor="${opp ? "start" : "end"}" class="sam-verdi${liten}">${samMillTekst(o.x.mill)}</text>`;
+      const opp = o.x.mill >= 0, xb = opp ? midX : midX - w;
+      const farge = SAM_GRUPPE_FARGE[o.gi % SAM_GRUPPE_FARGE.length];
+      return `<rect x="${xb}" y="${yb}" width="${w}" height="${bh}" rx="3" fill="${farge}"/>`;
     }).join("");
-    deler.push(`<g class="sam-stolpe" data-sam-kat="${k.ind}">${graf}${navnSvg}${stolper}</g>`);
-    y += h + (k.barn ? 8 : 12);
+    const liten = k.barn ? " sam-liten" : "";
+    const verdier = grupper.map((g, gi) => {
+      const x = g.rader.find(r => r.ind === k.ind);
+      const farge = SAM_GRUPPE_FARGE[gi % SAM_GRUPPE_FARGE.length];
+      return `<text x="${verdiStart + gi * verdiW + verdiW - 10}" y="${mid + (k.barn ? 4 : 4.5)}" text-anchor="end" class="sam-verdi${liten}" fill="${farge}">${x && x.mill != null ? samAvvik(x.mill, 1) : "–"}</text>`;
+    }).join("");
+    deler.push(`<g class="sam-stolpe" data-sam-kat="${k.ind}">${graf}${navnSvg}${stolper}${verdier}</g>`);
+    y += h + (k.barn ? 8 : 14);
   }
   const forklaring = flere
-    ? `<g class="sam-forklar">${grupper.map((g, gi) => `<rect x="${navnW + 10 + gi * 190}" y="4" width="12" height="12" rx="2" fill="${SAM_GRUPPE_FARGE[gi % SAM_GRUPPE_FARGE.length]}"/><text x="${navnW + 28 + gi * 190}" y="15" class="sam-forklar-tekst">${escapeHTML(g.navn)}</text>`).join("")}</g>`
+    ? `<g class="sam-forklar">${grupper.map((g, gi) => `<rect x="${sporX0 + gi * 170}" y="8" width="12" height="12" rx="3" fill="${SAM_GRUPPE_FARGE[gi % SAM_GRUPPE_FARGE.length]}"/><text x="${sporX0 + 18 + gi * 170}" y="18" class="sam-forklar-tekst">${escapeHTML(g.navn)}</text>`).join("")}</g>`
     : "";
   const H = y + 4;
   return `<svg class="chart sam-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Avvik per område i millioner kroner">
-    ${forklaring}<line x1="${midX}" x2="${midX}" y1="${top - 4}" y2="${H}" class="sam-akse"/>${deler.join("")}</svg>`;
+    ${forklaring}<line x1="${midX}" x2="${midX}" y1="${top - 6}" y2="${H}" class="sam-akse"/>${deler.join("")}</svg>`;
 }
 
 /* Nedtrekk med avkrysning. Åpne menyer huskes, slik at de ikke lukkes når siden tegnes på nytt. */
