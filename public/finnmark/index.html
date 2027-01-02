@@ -329,6 +329,8 @@ main { padding: 18px 20px 56px; display: grid; gap: 16px; }
 /* ── Chart ──────────────────────────────────────────────────────────────── */
 .chart-wrap { position: relative; }
 svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+.agesum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; margin: 2px 0 12px; }
+.agesum em { color: var(--ink-2, #6b6357); font-style: normal; }
 .ok-eksport { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 10px; font-size: 13px; }
 /* Sammenligning og næring: egen visuell språkbruk, bygget på sidens tokens. */
 .ok-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--paper-2, #f4eff0); border-radius: 12px; border: 1px solid var(--line, #eadfe0); }
@@ -1234,6 +1236,16 @@ const AGE_REFERENCES = [
   { key: "sentralitet6", dataKey: "__sentralitet6", navn: "Sentralitetsgruppe 6", dash: "12 3" },
 ]
 const AGE_REFERENCE_BY_KEY = Object.fromEntries(AGE_REFERENCES.map(r => [r.key, r]));
+/* Forklaringer som vises ved rollover (title) på referansevalgene. */
+const AGE_REF_DEF = {
+  norge: "Hele Norge: alle kommunene i landet samlet.",
+  sentralitet1: "Sentralitetsgruppe 1: kommunene SSB plasserer i klasse 1 etter sentralitet. Klasse 1 er de mest sentrale kommunene.",
+  sentralitet2: "Sentralitetsgruppe 2: kommunene SSB plasserer i klasse 2 etter sentralitet.",
+  sentralitet3: "Sentralitetsgruppe 3: kommunene SSB plasserer i klasse 3 etter sentralitet.",
+  sentralitet4: "Sentralitetsgruppe 4: kommunene SSB plasserer i klasse 4 etter sentralitet.",
+  sentralitet5: "Sentralitetsgruppe 5: kommunene SSB plasserer i klasse 5 etter sentralitet.",
+  sentralitet6: "Sentralitetsgruppe 6: kommunene SSB plasserer i klasse 6 etter sentralitet. Klasse 6 er de minst sentrale kommunene.",
+};
 
 /* ═══════════════════════════════════════════════════════════════════════════
    2. INDIKATORREGISTER
@@ -1600,6 +1612,7 @@ const state = {
   pyrMode: "antall",   /* "antall" | "prosent" */
   ageBands: ["20_24", "25_29", "30_34", "35_39"],
   ageReferences: ["norge"],
+  ageSum: false,
   ind: { befolkning: "folkemengde", okonomi: "driftsresultat", naering: "arbeidsplasser" },
   valgtype: "kommune",
   valgRegion: TOTAL_KEY,
@@ -1869,9 +1882,12 @@ function ageSeries() {
 }
 
 /** Verdi for én aldersgruppe, summert over de valgte kommunene. */
-function ageValue(bandKey, ar, norm, ind) {
+function ageValue(bandKey, ar, norm, ind) { return ageValueFor([bandKey], ar, norm, ind); }
+
+/* Verdi for flere aldersgrupper samlet: rå tall summeres først, deretter normeres. */
+function ageValueFor(bandKeys, ar, norm, ind) {
   const { keys } = sumRegions();
-  const sum = y => keys.reduce((s, r) => s + popBand(r, y, bandKey), 0);
+  const sum = y => keys.reduce((s, r) => s + bandKeys.reduce((t, b) => t + popBand(r, y, b), 0), 0);
 
   if (ind === "andelbefolkning") {
     // Egen prosentandel av befolkningen — uavhengig av Måleform-bryteren
@@ -1947,7 +1963,20 @@ function ageReferenceSeries(primary, ind, norm) {
   });
 }
 
+/* Samlet serie for valgte aldersgrupper (avkrysning «Vis samlet»). */
+function ageSumSeries() {
+  return { key: "ageSum", navn: "Samlet for valgte aldersgrupper", farge: "var(--ink)", total: true };
+}
+function ageSumControl() {
+  const n = state.ageBands.length;
+  return `<label class="agesum">
+    <input type="checkbox" data-agesum${state.ageSum ? " checked" : ""}${n < 2 ? " disabled" : ""}>
+    <span>Vis samlet for valgte aldersgrupper</span>
+    ${n < 2 ? "<em>(velg minst to)</em>" : ""}</label>`;
+}
+
 function ageChartValue(key, ar, norm, ind) {
+  if (key === "ageSum") return ageValueFor(state.ageBands, ar, norm, ind);
   return key.startsWith("ref:") ? ageReferenceValue(key, ar, norm, ind) : ageValue(key, ar, norm, ind);
 }
 
@@ -1999,7 +2028,7 @@ function ageReferenceControls(ind) {
     <span class="field-label">Sammenlign med</span>
     <div class="chips">${AGE_REFERENCES.map(ref => {
       const on = selected.has(ref.key);
-      return `<button class="chip" type="button" data-ageref="${ref.key}" aria-pressed="${on}"
+      return `<button class="chip" type="button" data-ageref="${ref.key}" aria-pressed="${on}" title="${AGE_REF_DEF[ref.key] ?? ""}"
         ${disabled || (!on && atCap) ? "disabled" : ""}>
         ${ref.navn}</button>`;
     }).join("")}</div>
@@ -2091,8 +2120,9 @@ function renderThemePanel(tema, host) {
   const byAge = ageSeriesActive(tema, ind);
 
   /* To seriemodus: aldersgrupper (kommunene summeres) eller kommuner. */
-  const primarySeries = byAge ? ageSeries() : activeSeries();
-  const comparisonSeries = byAge ? ageReferenceSeries(primarySeries, ind, state.norm) : [];
+  const sumMode = byAge && state.ageSum && state.ageBands.length > 0;
+  const primarySeries = byAge ? (sumMode ? [ageSumSeries()] : ageSeries()) : activeSeries();
+  const comparisonSeries = byAge && !sumMode ? ageReferenceSeries(primarySeries, ind, state.norm) : [];
   const series = [...primarySeries, ...comparisonSeries];
   const valueOf = byAge ? ((k, y) => ageChartValue(k, y, state.norm, ind)) : undefined;
   const region = byAge ? sumRegions() : null;
@@ -2119,6 +2149,7 @@ function renderThemePanel(tema, host) {
           <strong style="color:var(--ink-2)">Region:</strong> ${region.label}</p>` : ""}
         <div style="margin-bottom:10px">${indPicker(tema, ind)}</div>
         ${tema === "befolkning" ? ageChips(ind) : ""}
+        ${byAge ? ageSumControl() : ""}
         ${byAge ? ageReferenceControls(ind) : ""}
         ${byAge ? "" : scaleHint(ind, series, state.norm)}
         ${legendHTML(series)}
@@ -3609,6 +3640,7 @@ function stateFromUrl() {
   else if (p.has("ages")) state.ageBands = [];
   if (references) state.ageReferences = references.slice(0, 2);
   else if (p.has("references")) state.ageReferences = [];
+  state.ageSum = p.get("agesum") === "1";
   if (p.has("pyrRegion") && (p.get("pyrRegion") === TOTAL_KEY || validRegions.has(p.get("pyrRegion")))) state.pyrRegion = p.get("pyrRegion");
   if (p.has("pyrMode") && ["antall", "prosent"].includes(p.get("pyrMode"))) state.pyrMode = p.get("pyrMode");
   if (p.has("valgtype")) state.valgtype = p.get("valgtype");
@@ -3653,6 +3685,7 @@ function shareUrl() {
   put("befView", state.befView);
   put("ages", state.ageBands.join(","));
   put("references", state.ageReferences.join(","));
+  if (state.ageSum) put("agesum", "1");
   put("pyrRegion", state.pyrRegion);
   put("pyrMode", state.pyrMode);
   for (const tema of Object.keys(state.ind)) put(`ind_${tema}`, state.ind[tema]);
@@ -3878,7 +3911,7 @@ function okVelgerHtml() {
         <strong class="ok-seksjon">Sammenlign med kommunestørrelse</strong>
         ${state.okNasjonal === "feil" ? `<p class="cap-note">Kunne ikke hente nasjonale tall (${escapeHTML(state.okNasjonalFeil || "")}). Prøv igjen senere.</p>`
           : state.okNasjonal !== "klar" ? `<p class="cap-note">Henter tall for alle kommuner …</p>`
-          : OK_STORRELSER.map(g => `<label class="ok-rad"><input type="checkbox" data-ok-storrelse="${g.id}"${state.okStorrelser.includes(g.id) ? " checked" : ""}> <span>${g.navn}</span></label>`).join("")}
+          : OK_STORRELSER.map(g => `<label class="ok-rad" title="${SAM_DEF["st:" + g.id] ?? ""}"><input type="checkbox" data-ok-storrelse="${g.id}"${state.okStorrelser.includes(g.id) ? " checked" : ""}> <span>${g.navn}</span></label>`).join("")}
         <div class="ok-velger-handling" style="margin-top:4px">
           <label><input type="radio" name="okstat" data-ok-stat="gjsnitt"${state.okStat === "gjsnitt" ? " checked" : ""}> Gjennomsnitt</label>
           <label><input type="radio" name="okstat" data-ok-stat="median"${state.okStat === "median" ? " checked" : ""}> Median</label>
@@ -3970,6 +4003,20 @@ const SAM_GRUPPER = [
   { id: "finnmark", navn: "Øvrige Finnmark-kommuner" },
   { id: "alle", navn: "Alle kommuner i landet" },
 ];
+/* Forklaringer ved rollover for størrelsesgrupper, sammenligningsgrupper og statistikk. */
+const SAM_DEF = {
+  samme: "Kommuner i samme størrelsesgruppe som valgt kommune, målt ved folketall ved utgangen av 4. kvartal samme år. Valgt kommune er ikke med.",
+  "st:1-4999": "Kommuner med 1 til 4 999 innbyggere ved utgangen av 4. kvartal samme år.",
+  "st:5000-9999": "Kommuner med 5 000 til 9 999 innbyggere ved utgangen av 4. kvartal samme år.",
+  "st:10000-19999": "Kommuner med 10 000 til 19 999 innbyggere ved utgangen av 4. kvartal samme år.",
+  "st:20000-49999": "Kommuner med 20 000 til 49 999 innbyggere ved utgangen av 4. kvartal samme år.",
+  "st:50000+": "Kommuner med 50 000 innbyggere eller flere ved utgangen av 4. kvartal samme år.",
+  finnmark: "De 17 andre kommunene i Finnmark. Valgt kommune er ikke med.",
+  alle: "Alle kommuner i landet unntatt valgt kommune.",
+  gjsnitt: "Summen av verdiene delt på antall kommuner. Påvirkes mye av ekstremverdier.",
+  median: "Midtverdien: halvparten av kommunene ligger over og halvparten under. Påvirkes lite av ekstremverdier.",
+  trim: "Gjennomsnitt etter at de 10 % høyeste og de 10 % laveste verdiene er fjernet.",
+};
 const SAM_STATISTIKK = [
   { id: "gjsnitt", navn: "Gjennomsnitt" },
   { id: "median", navn: "Median" },
@@ -4075,8 +4122,8 @@ function okSamHtml(ar) {
       </div>
       <div class="sam-verktoy" role="group" aria-label="Valg for sammenligning">
         <label>Kommune <select data-sam="kommune">${REGIONS.map(x => `<option value="${x.key}"${x.key === s.kommune ? " selected" : ""}>${escapeHTML(x.navn)}</option>`).join("")}</select></label>
-        <label>Sammenlign med <select data-sam="gruppe">${SAM_GRUPPER.map(g => `<option value="${g.id}"${g.id === s.gruppe ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
-        <label>Statistikk <select data-sam="stat">${SAM_STATISTIKK.map(g => `<option value="${g.id}"${g.id === s.stat ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
+        <label title="${SAM_DEF[s.gruppe] ?? ""}">Sammenlign med <select data-sam="gruppe">${SAM_GRUPPER.map(g => `<option value="${g.id}" title="${SAM_DEF[g.id] ?? ""}"${g.id === s.gruppe ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
+        <label title="${SAM_DEF[s.stat] ?? ""}">Statistikk <select data-sam="stat">${SAM_STATISTIKK.map(g => `<option value="${g.id}" title="${SAM_DEF[g.id] ?? ""}"${g.id === s.stat ? " selected" : ""}>${g.navn}</option>`).join("")}</select></label>
         <label>År <select data-sam-ar>${okValgHtml(okAarListe(true), ar)}</select></label>
       </div>
     </header>
@@ -4311,6 +4358,7 @@ document.addEventListener("input", ev => {
 });
 document.addEventListener("change", ev => {
   const s = ev.target;
+  if (s.matches?.("[data-agesum]")) { state.ageSum = s.checked; render(); return; }
   if (s.matches?.("[data-ok-kommune]")) {
     const k = s.dataset.okKommune;
     state.okKommuner = s.checked ? [...state.okKommuner.filter(x => x !== k), k] : state.okKommuner.filter(x => x !== k);
