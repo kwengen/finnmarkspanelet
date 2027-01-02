@@ -927,7 +927,7 @@ details.tableview[open] > summary::before { content: "▾"; }
       <span class="field-label">Måleform</span>
       <div class="seg" id="normSeg" role="group" aria-label="Måleform">
         <button type="button" data-norm="abs" aria-pressed="true">Absolutt</button>
-        <button type="button" data-norm="per1000">Per 1 000 innb.</button>
+        <button type="button" data-norm="per1000">Prosent av folketall</button>
         <button type="button" data-norm="index">Indeks</button>
       </div>
       <p class="cap-note" id="normNote"></p>
@@ -1542,7 +1542,7 @@ function value(region, ar, ind, norm, baseYear) {
   if (v == null) return null;
   if (norm === "per1000" && per1000Allowed(ind)) {
     const p = popOf(region, ar);
-    return p ? +(v / p * 1000).toFixed(1) : null;
+    return p ? +(v / p * 100).toFixed(1) : null;
   }
   if (norm === "index") {
     const b = raw(region, baseYear, ind);
@@ -1565,8 +1565,8 @@ function unitFor(ind, norm) {
   const n = effectiveNorm(ind, norm);
   if (n === "index") return `indeks, ${state.from} = 100`;
   if (n === "per1000") return ind === "folkemengde"
-    ? "personer per 1 000 innb."
-    : "per 1 000 innb.";
+    ? "% av folketall"
+    : "% av innbyggerne";
   return IND[ind].enhet;
 }
 
@@ -1895,7 +1895,7 @@ function ageValue(bandKey, ar, norm, ind) {
   }
   if (norm === "per1000") {
     const p = keys.reduce((s, r) => s + (popOf(r, ar) || 0), 0);
-    return p ? +(sum(ar) / p * 1000).toFixed(1) : null;
+    return p ? +(sum(ar) / p * 100).toFixed(1) : null;
   }
   return sum(ar);
 }
@@ -1926,7 +1926,7 @@ function ageReferenceValue(seriesKey, ar, norm, ind) {
   }
   if (norm === "per1000") {
     const v = band(ar), t = total(ar);
-    return v != null && t ? +((v / t) * 1000).toFixed(1) : null;
+    return v != null && t ? +((v / t) * 100).toFixed(1) : null;
   }
   return null;
 }
@@ -2004,7 +2004,7 @@ function ageReferenceControls(ind) {
         ${ref.navn}</button>`;
     }).join("")}</div>
     <p class="cap-note" style="margin:6px 0 0">${disabled
-      ? "Velg andel, per 1 000 eller indeks for å sammenligne områder med ulik folkemengde."
+      ? "Velg andel, prosent av folketall eller indeks for å sammenligne områder med ulik folkemengde."
       : dataNote}</p>
   </div>`;
 }
