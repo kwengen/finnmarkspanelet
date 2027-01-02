@@ -329,6 +329,7 @@ main { padding: 18px 20px 56px; display: grid; gap: 16px; }
 /* ── Chart ──────────────────────────────────────────────────────────────── */
 .chart-wrap { position: relative; }
 svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+.ok-eksport { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 10px; font-size: 13px; }
 svg.chart text { font-family: var(--mono); font-size: 10.5px; fill: var(--ink-muted); }
 svg.chart .gridline { stroke: var(--grid); stroke-width: 1; }
 svg.chart .axisline { stroke: var(--axis); stroke-width: 1; }
@@ -3899,6 +3900,10 @@ function okGrafHtml(ind, tittel, tekst) {
       <label>Til <select data-ok-til>${okValgHtml(okAarListe(true), til)}</select></label>
     </div>
     ${legendHTML(series)}
+    ${series.length ? `<div class="ok-eksport">
+      <button type="button" class="ok-lenke" data-ok-png data-ok-ind="${ind}" data-ok-tittel="${escapeHTML(tittel)}">Last ned graf (PNG)</button>
+      <button type="button" class="ok-lenke" data-ok-csv data-ok-ind="${ind}">Last ned tabell (CSV)</button>
+    </div>` : ""}
     ${ytrede}
     <div class="source">
       <span>Kilde: ${kildeHTML(IND[ind].kilde)}</span>
@@ -3940,9 +3945,88 @@ function renderOkonomi(host) {
 }
 
 /* Hendelser for kommuneøkonomi — egne lyttere, så de andre fanene er uberørt. */
+/* Eksport av kommuneøkonomi: PNG for grafer, CSV for tabeller. Bruker samme serier og verdier som skjermen. */
+function okLastNed(blob, filnavn) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filnavn;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function okEksporterCsv(ind) {
+  const series = okSerier(), ys = okYears();
+  const celle = c => `"${String(c).replace(/"/g, '""')}"`;
+  const tall = v => (v == null || !Number.isFinite(v)) ? "" : String(Math.round(v * 100) / 100).replace(".", ",");
+  const linjer = [
+    [IND[ind].navn, IND[ind].enhet].map(celle).join(";"),
+    ["Region", ...ys].map(celle).join(";"),
+    ...series.map(x => [x.navn, ...ys.map(y => tall(okVerdi(x.key, y, ind)))].map(celle).join(";")),
+  ];
+  const fra = ys[0], til = ys[ys.length - 1];
+  okLastNed(new Blob(["\uFEFF" + linjer.join("\r\n")], { type: "text/csv;charset=utf-8" }), `kommuneokonomi-${ind}-${fra}-${til}.csv`);
+}
+/** Canvas forstår ikke CSS-variabler, så fargen løses til rgb() av nettleseren først. */
+function okFarge(f) {
+  const s = document.createElement("span");
+  s.style.color = f;
+  document.body.appendChild(s);
+  const c = getComputedStyle(s).color;
+  s.remove();
+  return c || "#1d1d1d";
+}
+async function okEksporterPng(ind, tittel) {
+  const svg = document.querySelector("[data-ok-graf] svg.chart");
+  if (!svg) return;
+  const series = okSerier();
+  const vb = svg.viewBox.baseVal, W = vb.width, H = vb.height;
+  const titleH = 40, legendRader = Math.ceil(series.length / 2), legendH = 16 + legendRader * 22 + 8;
+  const totH = titleH + H + legendH;
+  const skala = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = W * skala; canvas.height = totH * skala;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(skala, skala);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, totH);
+  ctx.fillStyle = "#1d1d1d"; ctx.font = "600 18px system-ui, sans-serif"; ctx.fillText(tittel, 12, 26);
+  // Grafen er CSS-styrt på siden. Kopien får de samme reglene med faktiske farger, og markørlinjen fjernes.
+  const cs = getComputedStyle(document.documentElement);
+  const v = n => cs.getPropertyValue(n).trim() || "#888";
+  const klone = svg.cloneNode(true);
+  klone.querySelectorAll(".crosshair").forEach(n => n.remove());
+  const stil = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  stil.textContent = `text{font-family:system-ui,sans-serif;font-size:10.5px;fill:${v("--ink-muted")}}
+    .gridline{stroke:${v("--grid")};stroke-width:1}.axisline{stroke:${v("--axis")};stroke-width:1}
+    .serie{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.serie.comparison{stroke-width:1.8;opacity:.82}
+    .serie-total{fill:none;stroke:${v("--ink")};stroke-width:2.5;stroke-linejoin:round}.endlabel{font-size:10.5px;font-weight:500}
+    .dot{stroke:${v("--surface")};stroke-width:2}.ptlabel{font-size:10px}`;
+  klone.insertBefore(stil, klone.firstChild);
+  klone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  klone.setAttribute("width", W); klone.setAttribute("height", H);
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(klone)], { type: "image/svg+xml;charset=utf-8" }));
+  await new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => { ctx.drawImage(img, 0, titleH, W, H); resolve(); };
+    img.onerror = () => reject(new Error("Kunne ikke tegne grafen"));
+    img.src = url;
+  }).finally(() => URL.revokeObjectURL(url));
+  series.forEach((x, i) => {
+    const kol = i % 2, rad = Math.floor(i / 2);
+    const xp = 12 + kol * (W / 2), yp = titleH + H + 16 + rad * 22;
+    ctx.fillStyle = okFarge(x.farge); ctx.fillRect(xp, yp - 10, 12, 12);
+    ctx.fillStyle = "#1d1d1d"; ctx.font = "13px system-ui, sans-serif"; ctx.fillText(x.navn, xp + 18, yp);
+  });
+  canvas.toBlob(blob => okLastNed(blob, `kommuneokonomi-${ind}.png`), "image/png");
+}
+
 document.addEventListener("click", ev => {
   const velger = document.querySelector("[data-ok-velger]");
   if (state.okApen && velger && !velger.contains(ev.target)) { state.okApen = false; render(); return; }
+  const eksport = ev.target.closest("[data-ok-png],[data-ok-csv]");
+  if (eksport) {
+    if (eksport.hasAttribute("data-ok-csv")) okEksporterCsv(eksport.dataset.okInd);
+    else okEksporterPng(eksport.dataset.okInd, eksport.dataset.okTittel).catch(() => alert("Kunne ikke lage PNG. Prøv igjen."));
+    return;
+  }
   const b = ev.target.closest("[data-ok-apne],[data-ok-side],[data-ok-alle],[data-ok-ingen]");
   if (!b) return;
   if (b.hasAttribute("data-ok-apne")) state.okApen = !state.okApen;
